@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# ==================================================
+#  KoolDots Nothing Glyph Launcher / Quick / Power
+# ==================================================
+
+set -euo pipefail
+
+SCRIPTSDIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts"
+TARGET="${1:-launcher}"
+ACTION="${2:-toggle}"
+
+case "$TARGET" in
+  power|--power)
+    TARGET="power"
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/Wlogout.sh"
+    ;;
+  quick|--quick)
+    TARGET="quick"
+    FALLBACK_SCRIPT=""
+    ;;
+  cal|--cal)
+    TARGET="cal"
+    FALLBACK_SCRIPT=""
+    ;;
+  prefs|--prefs)
+    TARGET="prefs"
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/Kool_Quick_Settings.sh"
+    ;;
+  bar|--bar)
+    TARGET="bar"
+    FALLBACK_SCRIPT=""
+    ;;
+  *)
+    TARGET="launcher"
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/RofiLauncher.sh"
+    ;;
+esac
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph-launcher"
+MODE="glyph"
+if [ -x "$SCRIPTSDIR/GlyphShell.sh" ]; then
+  MODE="$("$SCRIPTSDIR/GlyphShell.sh" --status 2>/dev/null || echo glyph)"
+fi
+
+if [ "$MODE" = "waybar" ]; then
+  if [ "$TARGET" = "quick" ] && command -v swaync-client >/dev/null 2>&1; then
+    exec swaync-client -t -sw
+  fi
+  if [ "$TARGET" = "bar" ]; then
+    pkill -SIGUSR1 -x waybar >/dev/null 2>&1 || pkill -SIGUSR1 -x '\.waybar-wrapped' >/dev/null 2>&1 || true
+    exit 0
+  fi
+  ENTRY="${CONFIG_DIR}/minimal.qml"
+else
+  ENTRY="${CONFIG_DIR}/shell.qml"
+fi
+
+pkill -x rofi >/dev/null 2>&1 || true
+
+if command -v qs >/dev/null 2>&1 && [ -f "$ENTRY" ]; then
+  if ! qs ipc -p "$ENTRY" show >/dev/null 2>&1; then
+    if [ -x "$SCRIPTSDIR/GlyphShell.sh" ]; then
+      if [ "$MODE" = "waybar" ]; then
+        "$SCRIPTSDIR/GlyphShell.sh" --ensure-minimal >/dev/null 2>&1 || true
+      else
+        "$SCRIPTSDIR/GlyphShell.sh" --ensure >/dev/null 2>&1 || true
+      fi
+    fi
+  fi
+
+  if qs ipc -p "$ENTRY" call "${TARGET}" "${ACTION}" >/dev/null 2>&1; then
+    exit 0
+  fi
+fi
+
+if [ "$TARGET" = "quick" ] && command -v swaync-client >/dev/null 2>&1; then
+  exec swaync-client -t -sw
+fi
+
+if [ -n "$FALLBACK_SCRIPT" ] && [ -x "$FALLBACK_SCRIPT" ]; then
+  exec "$FALLBACK_SCRIPT"
+fi
