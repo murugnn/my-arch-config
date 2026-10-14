@@ -1,0 +1,257 @@
+/* ---- 💫 https://github.com/Nebelung-cloud/glyph-rice 💫 ---- */
+/* Nothing Glyph theme for Rofi launcher & KoolDots Quick Settings / Menus */
+
+configuration {
+    modi: "drun,run,filebrowser,window";
+    show-icons: true;
+    display-drun: "APPS";
+    display-run: "RUN";
+    display-filebrowser: "FILES";
+    display-window: "WIN";
+    drun-display-format: "{name}";
+    hover-select: true;
+    me-select-entry: "";
+    me-accept-entry: "MousePrimary";
+}
+
+* {
+    glyph-s0: #000000;
+    glyph-s1: #0E0E0E;
+    glyph-s2: #1A1A1A;
+    glyph-s3: #2A2A2A;
+    glyph-muted: #4A4A4A;
+    glyph-dim: #8C8C8C;
+    glyph-fg: #F2F2F2;
+    glyph-red: #D71921;
+
+    background: #0E0E0E;
+    background-color: transparent;
+    foreground: #F2F2F2;
+    border-color: #2A2A2A;
+    separatorcolor: #1A1A1A;
+
+    normal-background: transparent;
+    normal-foreground: #F2F2F2;
+    alternate-normal-background: transparent;
+    alternate-normal-foreground: #F2F2F2;
+    selected-normal-background: #F2F2F2;
+    selected-normal-foreground: #000000;
+
+    active-background: #1A1A1A;
+    active-foreground: #F2F2F2;
+    alternate-active-background: #1A1A1A;
+    alternate-active-foreground: #F2F2F2;
+    selected-active-background: #D71921;
+    selected-active-foreground: #F2F2F2;
+
+    urgent-background: #1A1A1A;
+    urgent-foreground: #D71921;
+    alternate-urgent-background: #1A1A1A;
+    alternate-urgent-foreground: #D71921;
+    selected-urgent-background: #D71921;
+    selected-urgent-foreground: #F2F2F2;
+
+    font: "Space Grotesk 11";
+    text-color: #F2F2F2;
+}
+
+window {
+    transparency: "real";
+    location: center;
+    anchor: center;
+    fullscreen: false;
+    width: 720px;
+    border-radius: 28px;
+    border: 1px solid;
+    border-color: #2A2A2A;
+    background-color: #0E0E0E;
+    padding: 18px;
+    cursor: "default";
+}
+
+mainbox {
+    enabled: true;
+    spacing: 12px;
+    margin: 0px;
+    padding: 0px;
+    background-color: transparent;
+    children: [ "inputbar", "message", "listview" ];
+}
+
+inputbar {
+    enabled: true;
+    spacing: 10px;
+    margin: 0px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid;
+    border-color: #2A2A2A;
+    background-color: #1A1A1A;
+    text-color: #F2F2F2;
+    children: [ "prompt", "entry", "mode-switcher" ];
+}
+
+prompt {
+    enabled: true;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: #D71921;
+    text-color: #F2F2F2;
+    font: "Doto Bold 11";
+}
+
+textbox-prompt-colon {
+    enabled: true;
+    expand: false;
+    str: "◉";
+    padding: 4px 6px;
+    text-color: #D71921;
+    background-color: transparent;
+    font: "JetBrainsMono Nerd Font 12";
+}
+
+entry {
+    enabled: true;
+    expand: true;
+    padding: 4px 6px;
+    background-color: transparent;
+    text-color: #F2F2F2;
+    cursor: text;
+    placeholder: "Search...";
+    placeholder-color: #8C8C8C;
+    vertical-align: 0.5;
+}
+
+mode-switcher {
+    enabled: true;
+    expand: false;
+    spacing: 4px;
+    background-color: transparent;
+}
+
+button {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: transparent;
+    text-color: #8C8C8C;
+    font: "Space Mono Bold 9";
+    cursor: pointer;
+    vertical-align: 0.5;
+}
+
+button selected {
+    background-color: #F2F2F2;
+    text-color: #000000;
+}
+
+message {
+    enabled: true;
+    margin: 0px;
+    padding: 8px 14px;
+    border-radius: 16px;
+    border: 1px solid;
+    border-color: #1A1A1A;
+    background-color: #1A1A1A;
+}
+
+textbox {
+    background-color: transparent;
+    text-color: #8C8C8C;
+    font: "Space Mono 10";
+    vertical-align: 0.5;
+    horizontal-align: 0.0;
+}
+
+listview {
+    enabled: true;
+    columns: 1;
+    lines: 8;
+    cycle: true;
+    dynamic: true;
+    scrollbar: true;
+    layout: vertical;
+    reverse: false;
+    fixed-height: false;
+    fixed-columns: true;
+    spacing: 5px;
+    background-color: transparent;
+    text-color: #F2F2F2;
+}
+
+scrollbar {
+    width: 4px;
+    border: 0px;
+    handle-width: 4px;
+    handle-color: #D71921;
+    background-color: #1A1A1A;
+    border-radius: 999px;
+}
+
+element {
+    enabled: true;
+    spacing: 12px;
+    margin: 0px;
+    padding: 10px 16px;
+    border-radius: 18px;
+    border: 1px solid;
+    border-color: transparent;
+    background-color: transparent;
+    text-color: #F2F2F2;
+    cursor: pointer;
+}
+
+element normal.normal {
+    background-color: transparent;
+    text-color: #F2F2F2;
+}
+
+element alternate.normal {
+    background-color: transparent;
+    text-color: #F2F2F2;
+}
+
+element normal.urgent {
+    background-color: #1A1A1A;
+    text-color: #D71921;
+}
+
+element normal.active {
+    background-color: #1A1A1A;
+    text-color: #F2F2F2;
+    border-color: #2A2A2A;
+}
+
+element selected.normal {
+    background-color: #F2F2F2;
+    text-color: #000000;
+    border-color: #F2F2F2;
+}
+
+element selected.urgent {
+    background-color: #D71921;
+    text-color: #F2F2F2;
+    border-color: #D71921;
+}
+
+element selected.active {
+    background-color: #D71921;
+    text-color: #F2F2F2;
+    border-color: #D71921;
+}
+
+element-icon {
+    background-color: transparent;
+    text-color: inherit;
+    size: 24px;
+    cursor: inherit;
+    vertical-align: 0.5;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    highlight: bold #D71921;
+    cursor: inherit;
+    vertical-align: 0.5;
+    horizontal-align: 0.0;
+}
