@@ -1,7 +1,6 @@
 """Configuration format adapters and read-only compositor queries."""
 import json
 import re
-from pathlib import Path
 
 from .common import command, config_home
 
@@ -12,19 +11,41 @@ OPTIONS = {
     "rounding": ("decoration:rounding", int, 0, 48),
     "activeOpacity": ("decoration:active_opacity", float, 0.2, 1.0),
     "inactiveOpacity": ("decoration:inactive_opacity", float, 0.2, 1.0),
+    "fullscreenOpacity": ("decoration:fullscreen_opacity", float, 0.2, 1.0),
+    "dimInactive": ("decoration:dim_inactive", bool, None, None),
     "blur": ("decoration:blur:enabled", bool, None, None),
+    "blurSize": ("decoration:blur:size", int, 1, 20),
+    "blurPasses": ("decoration:blur:passes", int, 1, 8),
+    "blurVibrancy": ("decoration:blur:vibrancy", float, 0.0, 1.0),
     "shadows": ("decoration:shadow:enabled", bool, None, None),
+    "shadowRange": ("decoration:shadow:range", int, 0, 50),
+    "shadowRenderPower": ("decoration:shadow:render_power", int, 1, 4),
     "animations": ("animations:enabled", bool, None, None),
     "layout": ("general:layout", str, ("dwindle", "master", "scrolling"), None),
+    "dwindlePreserveSplit": ("dwindle:preserve_split", bool, None, None),
+    "dwindleSmartSplit": ("dwindle:smart_split", bool, None, None),
+    "masterMfact": ("master:mfact", float, 0.1, 0.9),
     "naturalScroll": ("input:touchpad:natural_scroll", bool, None, None),
     "tap": ("input:touchpad:tap-to-click", bool, None, None),
+    "disableWhileTyping": ("input:touchpad:disable_while_typing", bool, None, None),
+    "scrollFactor": ("input:touchpad:scroll_factor", float, 0.1, 5.0),
     "sensitivity": ("input:sensitivity", float, -1.0, 1.0),
+    "accelProfile": ("input:accel_profile", str, ("adaptive", "flat", "custom"), None),
     "keyboardLayout": ("input:kb_layout", str, None, None),
+    "keyboardVariant": ("input:kb_variant", str, None, None),
+    "keyboardOptions": ("input:kb_options", str, None, None),
+    "repeatRate": ("input:repeat_rate", int, 1, 200),
+    "repeatDelay": ("input:repeat_delay", int, 100, 2000),
+    "workspaceSwipeDistance": ("gestures:workspace_swipe_distance", int, 50, 2000),
+    "workspaceSwipeInvert": ("gestures:workspace_swipe_invert", bool, None, None),
+    "workspaceSwipeCancelRatio": ("gestures:workspace_swipe_cancel_ratio", float, 0.05, 0.95),
 }
 
 LEGACY = "$HOME/.config/hypr/scripts/Kool_Quick_Settings.sh"
-LUA_QUICK = re.compile(r'bind\(\s*"SUPER SHIFT",\s*"E",\s*exec_cmd\("(?P<command>'
-                       + re.escape(LEGACY) + r')"\),\s*\{\s*description\s*=\s*"Quick settings menu"\s*\}')
+LUA_QUICK = re.compile(
+    r'bind\(\s*"SUPER SHIFT",\s*"E",\s*exec_cmd\("(?P<command>'
+    + re.escape(LEGACY) + r')"\),\s*\{\s*description\s*=\s*"Quick settings menu"\s*\}'
+)
 
 
 def lua_string(value):
@@ -64,8 +85,10 @@ def validate_option(name, value):
         raise ValueError(f"Unknown Hyprland setting: {name}")
     _, kind, low, high = OPTIONS[name]
     if kind is str:
-        if isinstance(value, str) and ((low and value in low) or
-                (low is None and re.fullmatch(r"[A-Za-z0-9_-]+(?:,[A-Za-z0-9_-]+)*", value))):
+        if isinstance(value, str) and (
+            (low and value in low)
+            or (low is None and re.fullmatch(r"[A-Za-z0-9_:,.-]*", value))
+        ):
             return value
     elif kind is bool:
         if type(value) is bool:

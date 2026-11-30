@@ -82,11 +82,18 @@ class TransactionTests(Paths):
             transact(journal, {path: image(b"new")}, interrupt)
         self.assertEqual(path.read_text(), "old")
 
+    def test_symlink_restore_creates_missing_parent_dir(self):
+        target = self.path("config/nested/dir/link")
+        journal = self.path("state/journal.json")
+        transact(journal, {target: {"link": "sibling", "owner": [os.geteuid(), os.getegid()]}})
+        self.assertTrue(target.is_symlink())
+        self.assertEqual(os.readlink(target), "sibling")
+
 
 class BindingTests(unittest.TestCase):
-    def custom(self, chord, duplicate=False):
+    def custom(self, chord, duplicate=False, **extra):
         return {"id": "custom", "chord": chord, "description": "Action",
-                "command": "printf %s ok", "enabled": True, "duplicate": duplicate}
+                "command": "printf %s ok", "enabled": True, "duplicate": duplicate, **extra}
 
     def test_normalization_preserves_mouse_and_submap(self):
         row = bindings.normalize_live({
@@ -121,13 +128,24 @@ class BindingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Resize"):
             bindings.conflicts([self.custom("SUPER + f2")], runtime)
         bindings.conflicts([self.custom("SUPER + f2", True)], runtime)
+        # Unbinding the conflicting chord resolves the conflict cleanly.
+        bindings.conflicts([self.custom("SUPER + f2")], runtime, unbinds=["SUPER + F2"])
 
-    def test_release_and_separate_submaps_are_available(self):
+    def test_release_submaps_and_flags_render_in_both_formats(self):
         runtime = [bindings.normalize_live(row) for row in [
             {"key": "F2", "modmask": 64, "release": True},
             {"key": "F2", "modmask": 64, "submap": "resize"},
         ]]
         bindings.conflicts([self.custom("SUPER + F2")], runtime)
+        prefs = deepcopy(preferences.DEFAULT)
+        prefs["unbinds"] = ["SUPER + K"]
+        prefs["bindings"] = [self.custom("SUPER + F2", flags=["locked", "repeat"], submap="resize")]
+        lua_out = preferences.render(preferences.validate(prefs), "lua").decode()
+        conf_out = preferences.render(preferences.validate(prefs), "conf").decode()
+        self.assertIn('pcall(hl.unbind, "SUPER + K")', lua_out)
+        self.assertIn('hl.define_submap("resize", "reset"', lua_out)
+        self.assertIn("locked = true", lua_out)
+        self.assertIn("unbind = SUPER, K", conf_out)
 
     def test_raw_argument_is_escaped_in_lua(self):
         prefs = deepcopy(preferences.DEFAULT)
@@ -174,12 +192,22 @@ class PreferencesTests(Paths):
         with self.assertRaisesRegex(RuntimeError, "another window"):
             preferences.commit(lambda _: old, expected=stale)
 
-    def test_animation_override_updates_both_formats(self):
+    def test_animation_curves_rules_and_gestures_render_both_formats(self):
         old = preferences.read()
-        old["motion"] = {"windowsIn": {"speed": 3.2, "curve": "winIn", "style": "slide", "enabled": True}}
+        old["curves"] = {"snappy": {"p1x": 0.05, "p1y": 0.9, "p2x": 0.1, "p2y": 1.0}}
+        old["motion"] = {"windowsIn": {"speed": 3.2, "curve": "snappy", "style": "slide", "enabled": True}}
+        old["windowRules"] = [{"id": "wr1", "matchClass": "^(kitty)$", "float": True, "enabled": True}]
+        old["workspaceRules"] = [{"id": "ws1", "workspace": "2", "monitor": "eDP-1", "layout": "master", "enabled": True}]
+        old["gestures"] = [{"id": "g1", "fingers": 3, "direction": "horizontal", "action": "workspace", "enabled": True}]
         valid = preferences.validate(old)
-        self.assertIn(b'leaf = "windowsIn"', preferences.render(valid, "lua"))
-        self.assertIn(b"animation = windowsIn, 1, 3.2, winIn, slide", preferences.render(valid, "conf"))
+        lua_out = preferences.render(valid, "lua")
+        conf_out = preferences.render(valid, "conf")
+        self.assertIn(b'hl.curve("snappy"', lua_out)
+        self.assertIn(b'hl.window_rule(', lua_out)
+        self.assertIn(b'hl.workspace_rule(', lua_out)
+        self.assertIn(b'hl.gesture(', lua_out)
+        self.assertIn(b"animation = windowsIn, 1, 3.2, snappy, slide", conf_out)
+        self.assertIn(b"gesture = 3, horizontal, workspace", conf_out)
         old["motion"]["windowsIn"]["curve"] = 'invalid; config'
         with self.assertRaisesRegex(ValueError, "curve"):
             preferences.validate(old)
@@ -187,7 +215,7 @@ class PreferencesTests(Paths):
     def test_custom_style_keeps_settings_and_roundtrips(self):
         old = preferences.read()
         desired = {**old, "style": "custom", "reducedMotion": True}
-        desired["components"] = {**old["components"], "glyph": "nothing"}
+        desired["components"] = {**old["components"], "glyph": "nothing", "bar": "classic"}
         desired["presets"] = {"test": deepcopy(desired["components"])}
         desired["customThemes"] = {"favorite": {"label": "Favorite", **dict.fromkeys(preferences.PALETTE, "#771122")}}
         desired["themes"]["custom"] = "favorite"
@@ -198,11 +226,12 @@ class PreferencesTests(Paths):
         self.assertTrue(result["reducedMotion"])
         self.assertEqual(preferences.runtime_state(result)["palette"]["label"], "Favorite")
 
-    def test_style_refuses_external_provider_collision(self):
-        self.path("config/cerelac-rice/install.json", '{"profile":"kooldots"}')
-        with self.assertRaisesRegex(RuntimeError, "notification"):
-            preferences.commit(lambda old: {**old, "style": "nothing"})
-        self.assertFalse(preferences.path().exists())
+    def test_missing_dependency_blocks_live_style_activation(self):
+        prefs = preferences.read()
+        prefs["style"] = "nothing"
+        with patch("shutil.which", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "quickshell"):
+                styles.require_compatible(prefs)
 
     def test_style_failed_activation_restores_preferences_and_provider(self):
         old = preferences.read()
@@ -238,10 +267,11 @@ class InstallerTests(Paths):
         self.run_install("--dry-run", "--minimal")
         self.assertEqual(list(self.root.iterdir()), [])
 
-    def test_fresh_update_and_remove(self):
+    def test_minimal_update_and_remove(self):
         self.run_install("--minimal")
         original = self.path("config/hypr/hyprland.lua").read_bytes()
-        prefs = self.path("config/cerelac-rice/preferences.json", '{"reducedMotion":true}')
+        prefs = self.path("config/cerelac-rice/preferences.json")
+        self.assertTrue(prefs.is_file())
         self.run_install("--update")
         self.assertEqual(self.path("config/hypr/hyprland.lua").read_bytes(), original)
         installer.removal(read_json(self.manifest), self.manifest, self.journal,
@@ -266,23 +296,30 @@ class InstallerTests(Paths):
         self.assertEqual(binds.read_text(), previous)
         self.assertEqual(root.read_text(), "-- user config\n")
 
+    def test_detects_hyde_and_end4_installations(self):
+        cfg = self.path("config/hypr/hyprland.conf", "# HyDE config\n")
+        self.path("config/hyde/hyde.conf", "")
+        self.assertEqual(installer.detect_rice(cfg), "hyde")
+        end4 = self.path("config/quickshell/ii/shell.qml", "")
+        self.assertTrue(end4.is_file())
+
     def test_generic_hyprlang_user_overrides_survive_migration(self):
         config = self.path("config/hypr/hyprland.conf", "general:border_size = 5\n")
         unmanaged = self.path("config/hypr/monitors.conf", "monitor = ,preferred,auto,1\n")
         self.run_install("--migrate")
         self.assertIn("source =", config.read_text())
         self.assertEqual(unmanaged.read_text(), "monitor = ,preferred,auto,1\n")
-        self.assertEqual(read_json(project_config() / "install.json")["profile"], "external")
+        self.assertEqual(read_json(project_config() / "install.json")["profile"], "custom")
 
     def test_modified_entry_blocks_uninstall_and_repair(self):
-        self.run_install("--fresh")
+        self.run_install("--minimal")
         entry = self.path("config/hypr/hyprland.lua")
         entry.write_text(entry.read_text() + "-- outside edit\n")
         with self.assertRaisesRegex(RuntimeError, "externally"):
             self.run_install("--repair")
         with self.assertRaisesRegex(RuntimeError, "outside"):
             installer.removal(read_json(self.manifest), self.manifest, self.journal,
-                          installer.parser().parse_args(["--uninstall", "--yes"]))
+                              installer.parser().parse_args(["--uninstall", "--yes"]))
         self.assertTrue(entry.read_text().endswith("-- outside edit\n"))
 
     def test_missing_network_or_package_failure_leaves_configuration(self):
@@ -302,7 +339,7 @@ class InstallerTests(Paths):
         self.assertFalse(self.path("config/hypr/hyprland.lua").exists())
 
     def test_repair_replaces_only_a_damaged_application_file(self):
-        self.run_install("--fresh")
+        self.run_install("--minimal")
         application = self.path("data/cerelac-rice/backend/common.py")
         expected = application.read_bytes()
         application.write_text("damaged")

@@ -1,0 +1,322 @@
+/* ---- 💫 https://github.com/Nebelung-cloud/glyph-rice 💫 ---- */
+/* Nothing Glyph pill bar style (pair with LEFT-Nothing-Glyph or TOP-Nothing-Glyph) */
+
+@define-color glyph-s0 #000000;
+@define-color glyph-s1 #0E0E0E;
+@define-color glyph-s2 #1A1A1A;
+@define-color glyph-s3 #2A2A2A;
+@define-color glyph-muted #4A4A4A;
+@define-color glyph-dim #8C8C8C;
+@define-color glyph-fg #F2F2F2;
+@define-color glyph-red #D71921;
+@define-color glyph-red-bright #F0434B;
+@define-color glyph-green #9BB59A;
+@define-color glyph-yellow #D9C38A;
+
+* {
+  font-family: "Space Grotesk", "Space Mono", "JetBrainsMono Nerd Font", monospace;
+  font-size: 13px;
+  color: @glyph-fg;
+  min-height: 0;
+}
+
+/* Main Floating Pill Container */
+window#waybar {
+  background-color: @glyph-s1;
+  border: 1px solid @glyph-s2;
+  border-radius: 28px;
+}
+
+window#waybar.left,
+window#waybar.right {
+  padding: 10px 6px;
+}
+
+window#waybar.top,
+window#waybar.bottom {
+  padding: 5px 12px;
+}
+
+window#waybar.hidden {
+  opacity: 0.45;
+}
+
+tooltip {
+  background-color: @glyph-s1;
+  border: 1px solid @glyph-s3;
+  border-radius: 16px;
+}
+
+tooltip label {
+  color: @glyph-fg;
+  font-family: "Space Mono", "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
+/* ========== WORKSPACES (DOT MATRIX PILLS) ========== */
+#workspaces.glyph-v {
+  background-color: @glyph-s2;
+  border-radius: 999px;
+  padding: 8px 6px;
+  margin: 6px 2px;
+}
+
+#workspaces.glyph-v button {
+  min-width: 8px;
+  min-height: 8px;
+  padding: 0;
+  margin: 4px 0;
+  border-radius: 999px;
+  border: none;
+  background-color: @glyph-muted;
+  color: transparent;
+  font-size: 1px;
+  transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#workspaces.glyph-v button:not(.empty) {
+  background-color: @glyph-dim;
+}
+
+#workspaces.glyph-v button:hover {
+  background-color: @glyph-fg;
+}
+
+#workspaces.glyph-v button.active {
+  min-height: 26px;
+  background-color: @glyph-fg;
+}
+
+#workspaces.glyph-v button.urgent {
+  background-color: @glyph-red;
+}
+
+#workspaces.glyph-h {
+  background-color: @glyph-s2;
+  border-radius: 999px;
+  padding: 6px 10px;
+  margin: 2px 6px;
+}
+
+#workspaces.glyph-h button {
+  min-width: 8px;
+  min-height: 8px;
+  padding: 0;
+  margin: 0 4px;
+  border-radius: 999px;
+  border: none;
+  background-color: @glyph-muted;
+  color: transparent;
+  font-size: 1px;
+  transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+#workspaces.glyph-h button:not(.empty) {
+  background-color: @glyph-dim;
+}
+
+#workspaces.glyph-h button:hover {
+  background-color: @glyph-fg;
+}
+
+#workspaces.glyph-h button.active {
+  min-width: 26px;
+  background-color: @glyph-fg;
+}
+
+#workspaces.glyph-h button.urgent {
+  background-color: @glyph-red;
+}
+
+/* Fallback styling if paired with another KoolDots layout */
+#workspaces {
+  background-color: @glyph-s2;
+  border-radius: 999px;
+  padding: 4px 8px;
+}
+
+#workspaces button {
+  color: @glyph-dim;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+#workspaces button.active {
+  background-color: @glyph-fg;
+  color: @glyph-s0;
+}
+
+#workspaces button.urgent {
+  background-color: @glyph-red;
+  color: @glyph-fg;
+}
+
+/* ========== DOTO CLOCK ========== */
+#clock.glyph-v {
+  font-family: "Doto", "JetBrainsMono Nerd Font", monospace;
+  font-weight: 800;
+  font-size: 15px;
+  color: @glyph-fg;
+  background-color: @glyph-s2;
+  border-radius: 16px;
+  padding: 8px 4px;
+  margin: 4px 2px;
+}
+
+#clock.glyph-h {
+  font-family: "Doto", "JetBrainsMono Nerd Font", monospace;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: @glyph-fg;
+  background-color: @glyph-s2;
+  border-radius: 999px;
+  padding: 4px 14px;
+  margin: 2px 4px;
+}
+
+/* ========== LAUNCHER & POWER PILLS ========== */
+#custom-launcher.glyph {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 18px;
+  color: @glyph-red;
+  background-color: @glyph-s2;
+  border: 1px solid @glyph-s3;
+  border-radius: 999px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin: 2px;
+  transition: all 0.2s ease;
+}
+
+#custom-launcher.glyph:hover {
+  background-color: @glyph-red;
+  color: @glyph-fg;
+  border-color: @glyph-red;
+}
+
+#custom-power.glyph {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 14px;
+  color: @glyph-fg;
+  background-color: @glyph-s2;
+  border: 1px solid @glyph-s3;
+  border-radius: 999px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  margin: 2px;
+  transition: all 0.2s ease;
+}
+
+#custom-power.glyph:hover {
+  background-color: @glyph-red;
+  color: @glyph-fg;
+  border-color: @glyph-red;
+}
+
+/* ========== STATUS ICON TILES & BATTERY ========== */
+#bluetooth.glyph,
+#network.glyph,
+#pulseaudio.glyph,
+#backlight.glyph,
+#custom-swaync.glyph,
+#custom-prefs.glyph {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 13px;
+  color: @glyph-dim;
+  background-color: transparent;
+  border-radius: 999px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 4px;
+  margin: 1px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+#bluetooth.glyph.connected,
+#network.glyph.wifi,
+#network.glyph.ethernet {
+  color: @glyph-fg;
+}
+
+#network.glyph.disconnected,
+#pulseaudio.glyph.muted,
+#bluetooth.glyph.disabled,
+#bluetooth.glyph.off {
+  color: @glyph-muted;
+}
+
+#custom-swaync.glyph.notification {
+  color: @glyph-fg;
+  background-color: rgba(215, 25, 33, 0.22);
+  border: 1px solid @glyph-red;
+}
+
+#custom-swaync.glyph.dnd-notification,
+#custom-swaync.glyph.dnd-none,
+#custom-swaync.glyph.dnd-inhibited-notification,
+#custom-swaync.glyph.dnd-inhibited-none {
+  color: @glyph-red;
+}
+
+#bluetooth.glyph:hover,
+#network.glyph:hover,
+#pulseaudio.glyph:hover,
+#backlight.glyph:hover,
+#custom-swaync.glyph:hover,
+#custom-prefs.glyph:hover {
+  background-color: @glyph-s2;
+  color: @glyph-fg;
+}
+
+#battery.glyph-v,
+#battery.glyph-h {
+  font-family: "Space Mono", "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+  font-weight: bold;
+  color: @glyph-fg;
+  background-color: @glyph-s2;
+  border: 1px solid @glyph-s3;
+  border-radius: 999px;
+  padding: 3px 6px;
+  margin: 2px;
+}
+
+#battery.glyph-v.charging,
+#battery.glyph-h.charging {
+  color: @glyph-green;
+  border-color: @glyph-green;
+}
+
+#battery.glyph-v.warning:not(.charging),
+#battery.glyph-h.warning:not(.charging) {
+  color: @glyph-yellow;
+  border-color: @glyph-yellow;
+}
+
+#battery.glyph-v.critical:not(.charging),
+#battery.glyph-h.critical:not(.charging) {
+  color: @glyph-fg;
+  background-color: @glyph-red;
+  border-color: @glyph-red;
+}
+
+#tray {
+  background-color: transparent;
+  padding: 2px;
+  margin: 2px;
+}
+
+#tray > .passive {
+  -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+  background-color: @glyph-red;
+  border-radius: 999px;
+}

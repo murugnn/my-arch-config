@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -7,6 +9,8 @@ ColumnLayout {
     id: root
     required property var settings
     property var collectionFiles: []
+    readonly property var bundled: settings.state?.bundledWallpapers ?? []
+    readonly property var backends: settings.state?.wallpaperBackends ?? []
 
     FileDialog {
         id: files
@@ -14,6 +18,16 @@ ColumnLayout {
         nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.avif)"]
         onAccepted: path.text = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
     }
+
+    Label {
+        Layout.fillWidth: true
+        color: "#b7c2c4"
+        text: {
+            if (!root.backends.length) return "Wallpaper daemon: none detected (install awww or swww)";
+            return "Wallpaper backends: " + root.backends.map(b => b.name + (b.running ? " (active)" : " (ready)")).join(", ");
+        }
+    }
+
     RowLayout {
         Layout.fillWidth: true
         TextField { id: path; placeholderText: "Wallpaper file path"; Layout.fillWidth: true }
@@ -21,26 +35,29 @@ ColumnLayout {
     }
     Image {
         Layout.fillWidth: true
-        Layout.preferredHeight: path.text ? 145 : 0
+        Layout.preferredHeight: path.text ? 150 : 0
         source: path.text ? "file://" + path.text : ""
         sourceSize: Qt.size(720, 360)
         asynchronous: true
         fillMode: Image.PreserveAspectFit
     }
     RowLayout {
-        TextField { id: monitor; placeholderText: "Output name or all outputs" }
+        Layout.fillWidth: true
+        TextField { id: monitor; placeholderText: "Output name or empty for all"; Layout.fillWidth: true }
         ComboBox { id: transition; model: ["fade", "none", "simple", "wipe", "grow", "outer", "random"] }
+        CheckBox { id: syncWallust; text: "Sync Wallust"; checked: Boolean(root.settings.state?.programs.wallust) }
     }
     RowLayout {
         Button {
             text: "Set wallpaper"
             enabled: path.text.length > 0 && !root.settings.busy
             onClicked: root.settings.invoke("wallpaper", {
-                path: path.text, monitor: monitor.text, transition: transition.currentText
+                path: path.text, monitor: monitor.text, transition: transition.currentText,
+                syncWallust: syncWallust.checked
             }, () => root.settings.refresh())
         }
         Button {
-            text: "Generate Wallust theme"
+            text: "Generate dynamic palette"
             enabled: path.text.length > 0 && Boolean(root.settings.state?.programs.wallust) && !root.settings.busy
             onClicked: root.settings.invoke("wallpaper-palette", {path: path.text}, data => {
                 const themes = root.settings.copy(root.settings.draft.customThemes);
@@ -51,6 +68,13 @@ ColumnLayout {
                 root.settings.change("themes", selections);
             })
         }
+    }
+    ComboBox {
+        Layout.fillWidth: true
+        visible: count > 0
+        model: root.bundled
+        displayText: "Pick from local & bundled Nothing wallpapers"
+        onActivated: path.text = currentText
     }
     RowLayout {
         Layout.fillWidth: true
@@ -75,7 +99,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: count > 0
         model: root.collectionFiles
-        displayText: "Choose an image from the collection"
+        displayText: "Choose an image from collection"
         onActivated: path.text = currentText
     }
     ComboBox {

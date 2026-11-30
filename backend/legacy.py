@@ -7,7 +7,7 @@ import subprocess
 from .common import config_home
 
 GROUPS = {
-    "Applications": [
+    "Default applications": [
         ("Manage User Defaults", "RofiUserDefaults.sh"),
         ("Edit User Defaults", "@UserConfigs/user_defaults.lua"),
     ],
@@ -23,21 +23,26 @@ GROUPS = {
         ("Edit System Default Layer Rules", "@configs/system_layer_rules.lua"),
     ],
     "Workspaces": [("Select Hyprview Layout", "select-hyprview-layout.sh")],
-    "Startup": [
+    "Startup applications": [
         ("Edit User Startup Apps", "@UserConfigs/user_startup.lua"),
         ("Edit System Default Startup Apps", "@configs/system_startup.lua"),
     ],
     "Appearance": [
         ("Edit User Decorations", "@UserConfigs/user_decorations.lua"),
-        ("GTK Settings", "=nwg-look"), ("Qt 5 Settings", "=qt5ct"), ("Qt 6 Settings", "=qt6ct"),
+    ],
+    "Icons and cursors": [
+        ("GTK Settings", "=nwg-look"),
+        ("Qt 5 Settings", "=qt5ct"),
+        ("Qt 6 Settings", "=qt6ct"),
     ],
     "Animations": [
         ("Choose Hyprland Animations", "Animations.sh"),
         ("Edit User Animations", "@UserConfigs/user_animations.lua"),
     ],
-    "Input": [("Edit User Laptop Settings", "@UserConfigs/user_laptops.lua")],
+    "Input devices": [("Edit User Laptop Settings", "@UserConfigs/user_laptops.lua")],
     "Status bar": [
-        ("Choose Waybar Layout", "WaybarLayout.sh"), ("Choose Waybar Style", "WaybarStyles.sh"),
+        ("Choose Waybar Layout", "WaybarLayout.sh"),
+        ("Choose Waybar Style", "WaybarStyles.sh"),
         ("Toggle Waybar Weather Units", "Toggle-weather-waybar-units.sh"),
         ("Toggle Waybar Clock Format", "ToggleWaybarTime.sh"),
     ],
@@ -55,11 +60,14 @@ GROUPS = {
         ("Set SDDM Wallpaper", "!Set SDDM Wallpaper"),
     ],
     "Themes": [
-        ("Choose Kitty Theme", "Kitty_themes.sh"), ("Choose Ghostty Theme", "Ghostty_themes.sh"),
-        ("Choose Wlogout Theme", "RofiWlogoutTheme.sh"), ("Choose Wlogout Wallpaper", "RofiWlogoutWallust.sh"),
-        ("Change Starship Prompt", "ChangeStarshipPrompt.sh"), ("KoolDots Global Themes", "ThemeChanger.sh"),
+        ("Choose Kitty Theme", "Kitty_themes.sh"),
+        ("Choose Ghostty Theme", "Ghostty_themes.sh"),
+        ("Choose Wlogout Theme", "RofiWlogoutTheme.sh"),
+        ("Choose Wlogout Wallpaper", "RofiWlogoutWallust.sh"),
+        ("Change Starship Prompt", "ChangeStarshipPrompt.sh"),
+        ("KoolDots Global Themes", "ThemeChanger.sh"),
     ],
-    "Advanced": [
+    "Advanced configuration": [
         ("Edit User Environment Variables", "@UserConfigs/user_env.lua"),
         ("Edit User Settings", "@UserConfigs/user_settings.lua"),
         ("Edit System Default Settings", "@configs/system_settings.lua"),
@@ -117,7 +125,6 @@ def activate(identity, confirmed=False):
     elif spec.startswith("!"):
         if spec == "!Set SDDM Wallpaper" and not confirmed:
             raise ValueError("The SDDM wallpaper action can ask for administrative access. Confirm it first.")
-        # Evaluate definitions only, up to the verified boundary before the menu's main routine.
         text = target(spec).read_text()
         boundary = "# Check if rofi is already running"
         if text.count(boundary) != 1 or "\nhandle_choice() {" not in text:

@@ -1,5 +1,6 @@
-nwg-look
-qt5ct
-qt6ct
-waybar
-swaync
+ghostty
+starship
+fastfetch
+btop
+cava
+gpu-screen-recorder

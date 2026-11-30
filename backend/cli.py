@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import bindings, hypr, legacy, preferences, rofi, styles, wallpaper
+from . import bindings, hypr, legacy, preferences, rofi, styles, system_tools, wallpaper
 from .common import command, config_home, locked, read_json, state_home, write_json
 from .transaction import rollback
 
@@ -18,16 +18,37 @@ def snapshot():
     active = hypr.connected()
     info = hypr.query("version") if active else None
     return {
-        "preferences": prefs, "themes": preferences.theme_catalog(prefs),
-        "profiles": styles.STYLES, "capabilities": styles.CAPABILITIES,
-        "profile": styles.profile(), "hyprland": info["version"] if info else None,
+        "preferences": prefs,
+        "themes": preferences.theme_catalog(prefs),
+        "profiles": styles.STYLES,
+        "capabilities": styles.CAPABILITIES,
+        "profile": styles.profile(),
+        "syntax": hypr.entrypoint()[1],
+        "hyprland": info["version"] if info else None,
         "rofiThemes": rofi.catalog(),
-        "quickshell": command("qs", "--version").stdout.strip() if shutil.which("qs") else None,
-        "legacy": legacy.inventory(), "liveOptions": hypr.read_options() if active else {},
-        "programs": {name: bool(shutil.which(name)) for name in ("wpctl", "brightnessctl", "awww", "wallust", "nmcli",
-                                                                "bluetoothctl", "powerprofilesctl", "hyprlock", "swaync-client")},
-        "history": {key: len(rows) for key, rows in read_json(preferences.history_path(), {"undo": [], "redo": []}).items()},
+        "quickshell": command("qs", "--version", check=False).stdout.strip() if shutil.which("qs") else None,
+        "legacy": legacy.inventory(),
+        "liveOptions": hypr.read_options() if active else {},
+        "programs": {
+            name: bool(shutil.which(name))
+            for name in (
+                "wpctl", "brightnessctl", "awww", "swww", "wallust", "nmcli",
+                "bluetoothctl", "powerprofilesctl", "hyprlock", "swaync-client",
+                "waybar", "swaync", "rofi", "nwg-look", "nwg-displays", "qt5ct", "qt6ct", "fc-list",
+            )
+        },
+        "missingDependencies": styles.missing_dependencies(prefs),
+        "history": {
+            key: len(rows)
+            for key, rows in read_json(preferences.history_path(), {"undo": [], "redo": []}).items()
+        },
+        "historyEntries": len(read_json(preferences.history_path(), {"undo": [], "redo": []}).get("undo", [])),
         "wallpapers": wallpaper.history(),
+        "bundledWallpapers": wallpaper.bundled_wallpapers(),
+        "wallpaperBackends": wallpaper.available_backends(),
+        "koolCatalogs": system_tools.kool_catalogs(),
+        "themeResources": system_tools.theme_resources(),
+        "systemStatus": system_tools.status_snapshot(),
     }
 
 
@@ -57,26 +78,41 @@ def binding_rows():
         for row in rows:
             if row["source"] == "Hyprland runtime" and row["description"] in sources:
                 row["source"] = sources[row["description"]]
+    unbound = {c.lower() for c in prefs.get("unbinds", [])}
+    for row in rows:
+        if row["chord"].lower() in unbound:
+            row["enabled"] = False
     for row in prefs["bindings"]:
         if row["enabled"]:
             for live in rows:
-                if live["source"] == "cerelac-rice override" and live["description"] == bindings.CUSTOM_LABEL + row["description"] and live["chord"].lower() == row["chord"].lower():
+                if (
+                    live["source"] == "cerelac-rice override"
+                    and live["description"] == bindings.CUSTOM_LABEL + row["description"]
+                    and live["chord"].lower() == row["chord"].lower()
+                ):
                     live.update(id=row["id"], argument=row["command"], opaque=False)
                     break
         else:
             mask, key = bindings.parse(row["chord"])
-            rows.append({"chord": row["chord"], "key": key, "mask": mask, "description": row["description"],
-                         "source": "cerelac-rice override", "dispatcher": "exec", "argument": row["command"],
-                         "flags": [], "submap": "", "enabled": False, "id": row["id"]})
+            rows.append({
+                "chord": row["chord"], "key": key, "mask": mask, "description": row["description"],
+                "source": "cerelac-rice override", "dispatcher": row.get("dispatcher", "exec"),
+                "argument": row["command"], "flags": row.get("flags", []),
+                "submap": row.get("submap", ""), "enabled": False, "id": row["id"],
+            })
     return rows
 
 
-def import_prefs(filename):
+def _read_json_upload(filename):
     with Path(filename).expanduser().open("rb") as file:
         data = file.read(1024 * 1024 + 1)
     if len(data) > 1024 * 1024:
-        raise ValueError("Preference imports must be smaller than 1 MiB")
-    parsed = json.loads(data)
+        raise ValueError("Imports must be smaller than 1 MiB")
+    return json.loads(data)
+
+
+def import_prefs(filename):
+    parsed = _read_json_upload(filename)
     if not isinstance(parsed, dict):
         raise ValueError("Expected a JSON preferences object")
     return preferences.validate({**preferences.read_defaults(), **parsed})
@@ -88,6 +124,14 @@ def export_prefs(path):
         raise ValueError("Choose a new filename for the export")
     write_json(path, preferences.read())
     return str(path)
+
+
+def export_section(path, data):
+    target = Path(path).expanduser()
+    if target.exists() or target.is_symlink():
+        raise ValueError("Choose a new filename for the export")
+    write_json(target, data)
+    return str(target)
 
 
 def apply_action(action, payload):
@@ -104,12 +148,13 @@ def apply_action(action, payload):
         "power": ["powerprofilesctl", "set", payload.get("profile", "")],
         "power-list": ["powerprofilesctl", "list"],
         "swaync": ["swaync-client", "-t", "-sw"],
+        "suspend": ["systemctl", "suspend"],
+        "exit": ["hyprctl", "dispatch", "exit"],
     }
     if action == "rofi":
         return rofi.launch(payload.get("theme", preferences.read()["rofiTheme"]))
     if action == "lock":
-        subprocess.Popen(["hyprlock"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return None
+        return styles.launch("lock")
     if action == "power" and payload.get("profile") not in ("power-saver", "balanced", "performance"):
         raise ValueError("Choose a valid power profile")
     if action not in operations:
@@ -128,7 +173,16 @@ def api(action, payload):
     if action == "state":
         return snapshot()
     if action == "apply":
-        return preferences.commit(lambda _: payload["value"], payload["expected"])
+        res = preferences.commit(lambda _: payload["value"], payload["expected"])
+        if payload.get("applyAppearance"):
+            system_tools.apply_appearance(res["appearance"])
+        if payload.get("applyDefaults"):
+            system_tools.apply_defaults(res["defaultApps"])
+        return res
+    if action == "appearance-apply":
+        return system_tools.apply_appearance(payload)
+    if action == "defaults-apply":
+        return system_tools.apply_defaults(payload)
     if action in ("undo", "redo"):
         return preferences.commit(lambda _: None, history_move=action)
     if action == "reset":
@@ -139,10 +193,35 @@ def api(action, payload):
         return export_prefs(payload["path"])
     if action == "bindings":
         return binding_rows()
+    if action == "bindings-export":
+        prefs = preferences.read()
+        return export_section(payload["path"], {"bindings": prefs["bindings"], "unbinds": prefs["unbinds"]})
+    if action == "bindings-import":
+        parsed = _read_json_upload(payload["path"])
+        return {"bindings": [bindings.validate(r) for r in parsed.get("bindings", [])],
+                "unbinds": [bindings.validate_unbind(c) for c in parsed.get("unbinds", [])]}
+    if action == "presets-export":
+        return export_section(payload["path"], preferences.read()["presets"])
+    if action == "presets-import":
+        parsed = _read_json_upload(payload["path"])
+        if not isinstance(parsed, dict):
+            raise ValueError("Expected a JSON presets map")
+        return {k: preferences.check_components(v) for k, v in parsed.items()}
+    if action == "themes-export":
+        prefs = preferences.read()
+        return export_section(payload["path"], prefs["customThemes"])
+    if action == "themes-import":
+        parsed = _read_json_upload(payload["path"])
+        if not isinstance(parsed, dict):
+            raise ValueError("Expected a JSON themes map")
+        return {k: preferences.check_palette(v) for k, v in parsed.items()}
     if action == "legacy":
         return legacy.activate(payload["id"], payload.get("confirmed", False))
     if action == "wallpaper":
-        return wallpaper.apply(payload["path"], payload.get("monitor", ""), payload.get("transition", "fade"))
+        return wallpaper.apply(
+            payload["path"], payload.get("monitor", ""),
+            payload.get("transition", "fade"), bool(payload.get("syncWallust", False)),
+        )
     if action == "wallpaper-collection":
         return wallpaper.collection(payload["path"])
     if action == "wallpaper-random":
@@ -153,10 +232,7 @@ def api(action, payload):
     if action in queries:
         return hypr.query(queries[action])
     if action == "diagnostics":
-        return {"configErrors": hypr.config_errors() if hypr.connected() else ["No Hyprland connection"],
-                "configuration": str(config_home() / "hypr"),
-                "state": str(state_home()), "profile": styles.profile(),
-                "lastStartup": read_json(state_home() / "last-start.json")}
+        return system_tools.diagnostics()
     if action == "desktop":
         return apply_action(payload["action"], payload)
     if action == "open":
@@ -166,7 +242,10 @@ def api(action, payload):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("settings", "session-start", "recover", "api", "launcher", "quick", "notifications", "desktop"))
+    parser.add_argument(
+        "operation",
+        choices=("settings", "session-start", "recover", "api", "launcher", "quick", "notifications", "power", "cal", "overview", "desktop"),
+    )
     parser.add_argument("action", nargs="?")
     parser.add_argument("payload", nargs="?", default="{}")
     args = parser.parse_args()

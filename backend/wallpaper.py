@@ -1,27 +1,58 @@
-"""Apply wallpapers with the available daemon and maintain local history."""
+"""Apply wallpapers with the available daemon (awww/swww) and maintain local history."""
 import json
 import random
 import shutil
+import subprocess
 from pathlib import Path
 
-from .common import command, locked, read_json, state_home, write_json
+from .common import ROOT, command, config_home, locked, read_json, state_home, write_json
 
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif"}
 TRANSITIONS = ("none", "simple", "fade", "wipe", "grow", "outer", "random")
 
 
+def available_backends():
+    found = []
+    for tool in ("awww", "swww"):
+        if shutil.which(tool):
+            running = command(tool, "query", check=False, timeout=3).returncode == 0
+            found.append({"name": tool, "running": running})
+    return found
+
+
 def backend():
     for tool in ("awww", "swww"):
-        if shutil.which(tool) and not command(tool, "query", check=False, timeout=3).returncode:
-            return tool
-    raise RuntimeError("No running awww or swww wallpaper daemon was detected")
+        if shutil.which(tool):
+            if command(tool, "query", check=False, timeout=3).returncode == 0:
+                return tool
+            daemon = f"{tool}-daemon"
+            if shutil.which(daemon):
+                subprocess.Popen([daemon], start_new_session=True,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                for _ in range(15):
+                    if command(tool, "query", check=False, timeout=2).returncode == 0:
+                        return tool
+    raise RuntimeError("No supported awww or swww wallpaper daemon was detected")
 
 
 def history():
     return read_json(state_home() / "wallpapers.json", [])
 
 
-def apply(value, monitor="", transition="fade"):
+def bundled_wallpapers():
+    folders = [ROOT / "assets/wallpapers/nothing", Path.home() / "Pictures/Wallpapers", Path.home() / "Pictures/wallpapers"]
+    seen = set()
+    items = []
+    for directory in folders:
+        if directory.is_dir():
+            for path in sorted(directory.iterdir()):
+                if path.is_file() and path.suffix.lower() in EXTENSIONS and str(path) not in seen:
+                    seen.add(str(path))
+                    items.append(str(path))
+    return items[:1000]
+
+
+def apply(value, monitor="", transition="fade", sync_wallust=False):
     path = Path(value).expanduser().resolve(strict=True)
     if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
         raise ValueError("Choose a supported image file")
@@ -35,6 +66,17 @@ def apply(value, monitor="", transition="fade"):
         command(backend(), "img", "--transition-type", transition, *parts, path, timeout=20)
         record = {"path": str(path), "monitor": monitor}
         write_json(state_home() / "wallpapers.json", [record, *[row for row in history() if row != record][:39]])
+        # Update KoolDots current wallpaper symlink if present
+        rofi_link = config_home() / "hypr/rofi/.current_wallpaper"
+        if rofi_link.parent.is_dir():
+            if rofi_link.is_symlink() or rofi_link.exists():
+                rofi_link.unlink()
+            rofi_link.symlink_to(path)
+        if sync_wallust:
+            wallust_script = config_home() / "hypr/scripts/WallustSwww.sh"
+            if wallust_script.is_file() and shutil.which("wallust"):
+                subprocess.Popen(["bash", str(wallust_script), str(path)], start_new_session=True,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return record
 
 

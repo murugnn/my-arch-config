@@ -32,6 +32,7 @@ def restore(path, value):
         path.unlink(missing_ok=True)
         sync_dir(path.parent)
     elif "link" in value:
+        path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
         try:
             temp.symlink_to(value["link"])

@@ -1,1 +1,4 @@
 wallust
+wlogout
+bibata-cursor-theme-bin
+swww

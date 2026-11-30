@@ -5,7 +5,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     for arg in "$@"; do
         case "$arg" in
             --help|-h)
-                printf '%s\n' 'cerelac-rice installer: --fresh --migrate --minimal --dry-run --repair --update --restore --uninstall --yes'
+                printf '%s\n' 'cerelac-rice installer: --fresh --migrate --minimal --dry-run --repair --update --restore --uninstall --style classic|nothing --yes'
                 exit 0 ;;
             --dry-run)
                 printf '%s\n' 'Planning requires Python. A real install offers to bootstrap it with pacman.'

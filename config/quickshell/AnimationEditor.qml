@@ -11,16 +11,30 @@ ColumnLayout {
     property var curves: []
     readonly property string name: leaf.currentText
     readonly property var current: settings.draft?.motion[name] ?? leaves.find(entry => entry.name === name) ?? {}
-    readonly property var bezier: curves.find(entry => entry.name === curve.currentText)
+    readonly property var customCurves: settings.draft?.curves ?? ({})
+    readonly property var allCurveNames: {
+        const names = new Set(curves.map(c => c.name));
+        for (const k of Object.keys(customCurves)) names.add(k);
+        return Array.from(names).sort();
+    }
+    readonly property var bezier: {
+        const cName = curve.currentText;
+        if (customCurves[cName]) {
+            const p = customCurves[cName];
+            return { X0: p.p1x, Y0: p.p1y, X1: p.p2x, Y1: p.p2y };
+        }
+        return curves.find(entry => entry.name === cName);
+    }
 
     function load(): void {
         settings.invoke("animations", {}, data => {
-            leaves = data[0];
-            curves = data[1];
+            leaves = data[0] || [];
+            curves = data[1] || [];
         });
     }
 
     RowLayout {
+        Layout.fillWidth: true
         Button { text: "Load live animations"; enabled: !root.settings.busy; onClicked: root.load() }
         ComboBox {
             id: leaf
@@ -41,11 +55,11 @@ ColumnLayout {
         ComboBox {
             id: curve
             Layout.fillWidth: true
-            model: root.curves.map(entry => entry.name).sort()
+            model: root.allCurveNames
             currentIndex: Math.max(0, model.indexOf(root.current.curve || root.current.bezier || "default"))
         }
         Label { text: "Style"; color: "#e9eeee" }
-        TextField { id: animationStyle; text: root.current.style ?? ""; placeholderText: "Compositor default"; Layout.fillWidth: true }
+        TextField { id: animationStyle; text: root.current.style ?? ""; placeholderText: "Compositor default (e.g. slide, popin)"; Layout.fillWidth: true }
         Label { text: "Enabled"; color: "#e9eeee" }
         Switch { id: enabledSwitch; checked: root.current.enabled ?? true }
     }
@@ -100,6 +114,29 @@ ColumnLayout {
                 const edited = root.settings.copy(root.settings.draft.motion);
                 delete edited[root.name];
                 root.settings.change("motion", edited);
+            }
+        }
+    }
+
+    Label { text: "Custom Bezier Curve"; color: "#eff4f4"; font.pixelSize: 15; font.weight: Font.DemiBold; topPadding: 8 }
+    RowLayout {
+        Layout.fillWidth: true
+        TextField { id: curveName; placeholderText: "Name (e.g. snappy)"; Layout.fillWidth: true }
+        TextField { id: p1x; text: "0.05"; placeholderText: "x1"; Layout.preferredWidth: 64 }
+        TextField { id: p1y; text: "0.90"; placeholderText: "y1"; Layout.preferredWidth: 64 }
+        TextField { id: p2x; text: "0.10"; placeholderText: "x2"; Layout.preferredWidth: 64 }
+        TextField { id: p2y; text: "1.00"; placeholderText: "y2"; Layout.preferredWidth: 64 }
+        Button {
+            text: "Add curve"
+            enabled: /^[a-zA-Z_][a-zA-Z0-9_]{0,39}$/.test(curveName.text)
+            onClicked: {
+                const next = root.settings.copy(root.settings.draft.curves);
+                next[curveName.text.trim()] = {
+                    p1x: Number(p1x.text), p1y: Number(p1y.text),
+                    p2x: Number(p2x.text), p2y: Number(p2y.text)
+                };
+                root.settings.change("curves", next);
+                curveName.clear();
             }
         }
     }
