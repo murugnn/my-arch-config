@@ -28,10 +28,6 @@ def state_home():
     return xdg("XDG_STATE_HOME", ".local/state") / NAME
 
 
-def project_config():
-    return config_home() / NAME
-
-
 def command(*args, timeout=10, check=True, env=None):
     result = subprocess.run(
         list(map(str, args)), text=True, capture_output=True, timeout=timeout, env=env,

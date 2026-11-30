@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added the cerelac-rice Arch installer, staged deployment, configuration repair, and TTY recovery.
-- Added a live audit and KoolDots migration path with a fallback for the original settings menu.
-- Added Quickshell settings, portable Classic and Nothing profiles, component presets, and a runtime shortcut studio.
-- Added wallpaper selection, theme editing, optional Wallust colors, and 21 upstream Rofi themes.
+- Package the physical workstation's KoolDots Lua configuration and existing Glyph shell, with the actual active selectors and original customization menu.
+- Remove the experimental settings app, alternative installer theme profiles and unused boot-theme files.
+- Provide GTK4 and TTY installers that share a reviewed plan, staged validation, managed-file recovery and installation state.
+- Omit private wallpaper images and provide local desktop and lock screen wallpaper imports.

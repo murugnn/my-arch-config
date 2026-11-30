@@ -1,8 +1,9 @@
-"""Compare packaged Classic desktop payload against the physical host configuration."""
+"""Compare the repository payload with the source workstation."""
 import hashlib
 import json
 import os
 import re
+import stat
 from pathlib import Path
 
 from .common import ROOT
@@ -11,10 +12,11 @@ CLASSIC = ROOT / "config/classic"
 
 EXCLUDED_HOST_SUBPATHS = {
     "hypr": lambda rel: (
-        rel.parts[0] in ("v2.3.28.3",)
-        or rel.name in ("dots-tui", "dots-tui-ubuntu-2404")
+        rel.parts[0] in ("v2.3.28.3", "LegacyConfigs")
+        or rel.name in ("dots-tui", "dots-tui-ubuntu-2404", "UserKeybinds.conf", ".initial_startup_done")
+        or rel.suffix == ".bak" or "LegacyConfigs" in rel.parts
         or "tests" in rel.parts
-        or (rel.parts[0] == "wallpaper_effects" and rel.name.startswith(".wallpaper_"))
+        or rel.parts[0] == "wallpaper_effects"
         or (rel.parts[0] == "rofi" and rel.name.startswith(".current_wallpaper"))
     ),
     "quickshell": lambda rel: rel.parts[0] == "glyph-launcher.pre-bar.bak",
@@ -25,7 +27,8 @@ EXCLUDED_HOST_SUBPATHS = {
 def _digest(path):
     if path.is_symlink():
         return {"link": os.readlink(path)}
-    return {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    return {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "mode": stat.S_IMODE(path.stat().st_mode)}
 
 
 def compare_tree(host_dir, pkg_dir, skip=lambda _rel: False):
@@ -109,21 +112,39 @@ def report():
     folders = (
         "hypr", "quickshell", "swaync", "wallust", "wlogout", "kitty", "ghostty",
         "gtk-3.0", "gtk-4.0", "qt5ct", "qt6ct", "Kvantum", "starship", "nwg-look",
-        "nwg-displays", "nwg-dock-hyprland", "fastfetch", "cava", "btop", "swappy", "Thunar",
+        "nwg-displays", "nwg-dock-hyprland", "fastfetch", "cava", "btop", "swappy", "Thunar", "rofi",
     )
     tree_diffs = {}
     for name in folders:
         tree_diffs[name] = compare_tree(cfg / name, CLASSIC / name, EXCLUDED_HOST_SUBPATHS.get(name, lambda _r: False))
 
     tree_diffs["local-state-rice"] = compare_tree(home / ".local/state/rice", CLASSIC / "local-state-rice")
+    tree_diffs["systemd-user"] = compare_tree(cfg / "systemd/user", CLASSIC / "systemd-user")
+    roots = ROOT / "assets/themes"
+    for name in ("Flat-Remix-GTK-Blue-Dark", "Flat-Remix-GTK-Blue-Light"):
+        tree_diffs[name] = compare_tree(home / ".themes" / name, roots / name)
+    shell = ("zshrc", "zprofile")
+    home_files = {name: {
+        "source": _digest(home / f".{name}") if (home / f".{name}").is_file() else None,
+        "payload": _digest(CLASSIC / name),
+    } for name in shell}
+    scripts = CLASSIC / "hypr/scripts"
+    menu = scripts / "Kool_Quick_Settings.sh"
+    viewer = scripts / "KeyBinds.sh"
+    system_binds = (CLASSIC / "hypr/configs/system_keybinds.lua").read_text()
 
     return {
         "treeParity": tree_diffs,
+        "homeFiles": home_files,
         "unresolvedLuaIncludes": _lua_includes_resolve(CLASSIC / "hypr"),
         "unresolvedScriptRefs": _script_references_resolve(CLASSIC / "hypr"),
         "waybarConfigTarget": os.readlink(CLASSIC / "hypr/waybar/config") if (CLASSIC / "hypr/waybar/config").is_symlink() else None,
         "waybarStyleTarget": os.readlink(CLASSIC / "hypr/waybar/style.css") if (CLASSIC / "hypr/waybar/style.css").is_symlink() else None,
         "rofiConfigTarget": os.readlink(CLASSIC / "hypr/rofi/config.rasi") if (CLASSIC / "hypr/rofi/config.rasi").is_symlink() else None,
+        "customizationMenu": menu.is_file() and os.access(menu, os.X_OK) and
+        bool(re.search(r'"SUPER SHIFT",\s*"E",\s*exec_cmd\("\$HOME/\.config/hypr/scripts/Kool_Quick_Settings\.sh"\)',
+                       system_binds)),
+        "keybindingViewer": viewer.is_file() and os.access(viewer, os.X_OK) and "KeyBinds.sh" in system_binds,
     }
 
 

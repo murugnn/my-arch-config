@@ -41,13 +41,6 @@ OPTIONS = {
     "workspaceSwipeCancelRatio": ("gestures:workspace_swipe_cancel_ratio", float, 0.05, 0.95),
 }
 
-LEGACY = "$HOME/.config/hypr/scripts/Kool_Quick_Settings.sh"
-LUA_QUICK = re.compile(
-    r'bind\(\s*"SUPER SHIFT",\s*"E",\s*exec_cmd\("(?P<command>'
-    + re.escape(LEGACY) + r')"\),\s*\{\s*description\s*=\s*"Quick settings menu"\s*\}'
-)
-
-
 def lua_string(value):
     data = value.encode("utf-8")
     return '"' + "".join(
@@ -73,42 +66,6 @@ def query(name, *args):
         raise RuntimeError(f"Hyprland did not return JSON for {name}: {result.stdout.strip()}") from error
 
 
-def connected():
-    try:
-        return isinstance(query("version"), dict)
-    except (OSError, RuntimeError):
-        return False
-
-
-def validate_option(name, value):
-    if name not in OPTIONS:
-        raise ValueError(f"Unknown Hyprland setting: {name}")
-    _, kind, low, high = OPTIONS[name]
-    if kind is str:
-        if isinstance(value, str) and (
-            (low and value in low)
-            or (low is None and re.fullmatch(r"[A-Za-z0-9_:,.-]*", value))
-        ):
-            return value
-    elif kind is bool:
-        if type(value) is bool:
-            return value
-    elif (type(value) is kind or kind is float and type(value) is int) and low <= value <= high:
-        return kind(value)
-    raise ValueError(f"Invalid value for {name}: {value!r}")
-
-
-def lua_options(options):
-    lines = []
-    for name, value in options.items():
-        keys = OPTIONS[name][0].split(":")
-        encoded = lua_string(value) if isinstance(value, str) else json.dumps(value)
-        for key in reversed(keys):
-            encoded = "{ [" + lua_string(key) + "] = " + encoded + " }"
-        lines.append(f"hl.config({encoded})")
-    return lines
-
-
 def read_options():
     result = {}
     for name, (option, kind, _, _) in OPTIONS.items():
@@ -129,21 +86,6 @@ def read_options():
         except (OSError, RuntimeError, ValueError, TypeError):
             continue
     return result
-
-
-def config_errors():
-    errors = query("configerrors")
-    if not isinstance(errors, list):
-        raise RuntimeError("Unexpected Hyprland error response")
-    return [message for message in errors if message.strip()]
-
-
-def reload_config():
-    result = command("hyprctl", "reload")
-    if result.stdout.strip() != "ok":
-        raise RuntimeError(result.stdout.strip() or "Hyprland reload failed")
-    if errors := config_errors():
-        raise RuntimeError("\n".join(errors))
 
 
 def verify_config(path, env):

@@ -75,11 +75,11 @@ def rollback(journal):
     return True
 
 
-def transact(journal, changes, validate=lambda: None, prepare=lambda: None, records=None):
+def transact(journal, changes, validate=lambda: None, prepare=lambda: None, records=None, final=None):
     if journal.exists():
         raise RuntimeError(f"Recover the interrupted transaction first: {journal}")
     records = records if records is not None else entries(changes)
-    write_json(journal, records)
+    write_json(journal, [*records, final] if final else records)
     try:
         prepare()
         for record in records:
@@ -89,6 +89,11 @@ def transact(journal, changes, validate=lambda: None, prepare=lambda: None, reco
             if record["before"] != record["after"]:
                 restore(path, record["after"])
         validate()
+        if final:
+            path = Path(final["path"])
+            if snapshot(path) != final["before"]:
+                raise RuntimeError(f"Installation state changed after staging: {path}")
+            restore(path, final["after"])
     except BaseException:
         rollback(journal)
         raise

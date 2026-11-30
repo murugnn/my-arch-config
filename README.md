@@ -1,52 +1,57 @@
 # cerelac-rice
 
-Exact Arch Linux + Hyprland desktop preservation repository maintained by [murugnn](https://github.com/murugnn).
+The Arch Linux Hyprland desktop maintained by [murugnn](https://github.com/murugnn), packaged from the configuration on the physical workstation. It includes the KoolDots Lua files, the installed Glyph panels, the original KoolDots customization menu, and the captured Waybar, Rofi, SwayNC, GTK, Qt, terminal, lock, and power configurations.
 
-## Default Classic Desktop (Captured Host Configuration)
+## Install
 
-A fresh installation (`./install.sh`) deploys your actual physical Arch + Hyprland desktop configuration verbatim:
+Use a regular user on an up-to-date Arch Linux system with internet access and administrative access for packages. Keep the complete checkout available, including for TTY recovery.
 
-- **Hyprland Lua configuration**: `config/classic/hypr/` (`hyprland.lua`, `lua/`, `configs/`, `UserConfigs/`, `animations/`, `Monitor_Profiles/`, `scripts/`, `UserScripts/`)
-- **Shell & Lock**: `config/classic/quickshell/` (`glyph-launcher`, `glyph-lock`, `overview`, `qs-hyprview`) with `config/classic/local-state-rice/` (`bar-mode=glyph`, `rosepine` theme, left bar layout)
-- **Fallback Bar / Notifications / Launcher**: `waybar` (`LEFT-Nothing-Glyph` / `Nothing-Glyph.css`), `swaync` (`nothing` theme), `rofi` (`nothing.rasi`), `wlogout` (`nothing` theme), `hyprlock`, `hypridle`
-- **Customization Menu (`SUPER + SHIFT + E`)**: retains the original `Kool_Quick_Settings.sh` menu
-- **Terminal, Prompt & App Styling**: `kitty`, `ghostty`, `zsh` (`.zshrc` / `.zprofile`), `fastfetch`, `cava`, `btop`, `swappy`, `Thunar`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `Kvantum`, `nwg-look`, `nwg-displays`, `systemd-user` overrides, bundled fonts (`assets/fonts/`), and GTK themes (`assets/themes/`)
-
-## Installation
-
-On a clean Arch Linux machine or Oracle VirtualBox VM:
-
-```sh
-git clone https://github.com/murugnn/my-arch-config.git
-cd my-arch-config
-./install.sh --dry-run
-./install.sh
+```bash
+./install.sh                           # Graphical installer when GTK4 and a display are available
+./install.sh --gui                     # Open GTK4 explicitly
+./install.sh --tui --fresh --dry-run   # Inspect a fresh TTY installation
+./install.sh --tui --fresh
 ```
 
-Launch Hyprland from TTY after installation with:
+With no display, `./install.sh` opens the terminal installer. Both interfaces review the same package, file, and recovery plan. `--yes` skips interactive confirmation after plan construction. Migration still requires `--replace-existing` when conflicting files are listed.
 
-```sh
-start-cerelac-hyprland
+Start Hyprland from a local TTY.
+
+```bash
+~/.local/bin/start-cerelac-hyprland
 ```
 
-Or `Hyprland` / `start-hyprland`.
+The helper uses Arch's `start-hyprland`. If you choose the optional SDDM package, enable the login manager separately when you want it and select Hyprland on its login screen. The installer retains the machine's graphics drivers and network configuration.
 
-### Modes & Recovery
+To use the captured prompt as your login shell, select Zsh with `chsh -s /usr/bin/zsh` before your next login.
 
-- `./install.sh --fresh`: Full desktop deployment + packages + fonts + GTK/icon/cursor themes + Oh-My-Zsh
-- `./install.sh --migrate`: Safe loader hook without replacing your existing desktop files
-- `./install.sh --dry-run`: Print full installation plan without writing files
-- `./install.sh --repair` / `./update.sh` / `./restore.sh` / `./uninstall.sh`: Transactional repair, update, rollback, and removal
+- `Super+Shift+E` opens the original KoolDots customization menu.
+- `Super+Shift+K` lists shortcuts from the Lua-generated binding cache.
+- The desktop and lock screen start with blank wallpaper backgrounds. Place images in the `wallpapers` directory under your XDG Pictures directory, or import your own images during installation.
 
-Hardware-specific monitor rules (`eDP-1` -> detected output such as `Virtual-1`) and isolated VirtualBox cursor/software-rendering compatibility overrides (`UserConfigs/vm_overrides.lua`) are applied only when target hardware differs from the physical laptop.
-
-## Parity Verification
-
-Compare the packaged payload against the physical host:
-
-```sh
-python3 -m backend.parity
-python3 -m unittest discover -s tests -v
+```bash
+./install.sh --tui --fresh --wallpaper ~/Pictures/wallpapers/desktop.png --lock-wallpaper ~/Pictures/wallpapers/lock.png
+./install.sh --tui --fresh --with blueman sddm
 ```
 
-See [upstream credits](CREDITS.md) and [architecture notes](docs/architecture.md).
+See [dependency and hardware notes](docs/dependencies.md) for required Arch and AUR packages, optional components, and system services.
+
+## Migrate, maintain or recover
+
+```bash
+./install.sh --tui --migrate --dry-run
+./install.sh --tui --migrate --replace-existing
+./update.sh --tui
+./install.sh --tui --repair
+./install.sh --tui --backup
+./install.sh --tui --list-backups
+./restore.sh --tui
+./install.sh --tui --restore-backup BACKUP_ID
+./uninstall.sh --tui
+```
+
+Migration reviews collisions and backs up affected files individually. Compatible KoolDots monitor, input, shortcut, and other personal overrides are preserved by default. Use `--no-preserve` when you want the captured defaults on a migration. For other Hyprland configurations, review the backup and transfer hardware or personal settings to the KoolDots Lua modules after installation.
+
+Backups, the manifest, transaction journal, and `installation.log` live under `~/.local/state/cerelac-rice`. `./restore.sh` recovers an interrupted transaction first, then uses the previous successful operation's checkpoint when there is no pending journal. `--restore-backup` applies a checkpoint by ID. Uninstall restores original managed files and removes files introduced by the installer. All recovery commands operate on managed files and leave system packages at their current versions.
+
+See the [configuration parity and verification report](docs/verification.md), [installer design](docs/architecture.md), [credits](CREDITS.md), and [license](LICENSE).

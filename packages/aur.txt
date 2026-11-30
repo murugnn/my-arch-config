@@ -2,8 +2,7 @@ wallust
 wlogout
 waybar-weather
 ttf-victor-mono
-gtk-engine-murrine
-gtk2
-pokemon-colorscripts-git
 bibata-cursor-theme-bin
-mpvpaper
+flat-remix
+oh-my-zsh-git
+zen-browser-bin

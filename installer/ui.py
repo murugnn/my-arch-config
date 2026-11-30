@@ -14,7 +14,7 @@ def has_gum():
     return bool(shutil.which("gum")) and sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def banner(subtitle="Arch Linux · Hyprland · KoolDots + Nothing Glyph"):
+def banner(subtitle="Arch Linux · Hyprland · KoolDots"):
     if has_gum():
         subprocess.run(
             ["gum", "style", "--border", "rounded", "--border-foreground", "212",

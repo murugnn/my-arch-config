@@ -14,6 +14,8 @@ from .common import command, config_home, write_json
 COMPONENTS = (
     "hypr", "waybar", "rofi", "swaync", "quickshell", "kitty", "wallust", "gtk-3.0",
     "gtk-4.0", "qt5ct", "qt6ct", "systemd/user", "wlogout", "ghostty", "Kvantum",
+    "fastfetch", "cava", "Thunar", "swappy", "btop", "starship", "nwg-displays",
+    "nwg-look", "nwg-dock-hyprland",
 )
 ENVIRONMENT = (
     "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "GDK_BACKEND", "QT_QPA_PLATFORM",
@@ -30,7 +32,10 @@ def attempt(function, *args):
 
 def inventory():
     folders = {name: config_home() / name for name in COMPONENTS}
-    folders["local-bin"] = Path.home() / ".local/bin"
+    folders.update({path: Path.home() / path for path in (
+        ".local/bin", ".local/share/themes", ".local/share/icons", ".local/share/fonts",
+        ".themes", ".icons", ".local/state/rice",
+    )})
     rows = {}
     for name, directory in folders.items():
         entries = {}
@@ -86,12 +91,6 @@ def signature(data):
         if isinstance(run[name], dict) and "unavailable" in run[name]:
             raise ValueError(f"Missing live {name} data. Capture again from the running desktop.")
     normalized = bindings.normalized_baseline(run["binds"])
-    for row in normalized:
-        if row["mask"] == 65 and row["key"].lower() == "e" and row["description"] in (
-            "Quick settings menu", "Desktop settings",
-        ):
-            row["description"] = "Settings entry"
-            row["argument"] = ""
     layers = sorted({surface["namespace"] for output in run["layers"].values()
                      for level in output["levels"].values() for surface in level})
     if data["options"] == {}:

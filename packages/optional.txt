@@ -1,8 +1,9 @@
-ghostty
-starship
+blueman
 mpv
 yt-dlp
 power-profiles-daemon
 ddcutil
 gpu-screen-recorder
 nwg-dock-hyprland
+sddm
+gtk4

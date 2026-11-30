@@ -1,41 +1,22 @@
-# Architecture and live desktop audit
+# Installer and captured desktop
 
-## Configuration and ownership
+`config/classic/` contains the workstation configuration. Its Hyprland entry point loads the original KoolDots modules in their original order. Hyprland's stock `start-hyprland` starts the desktop. Waybar and SwayNC configurations remain available to the original menu. The default user service masks keep the same providers as the workstation, where Glyph owns the bar and notifications.
 
-| Layer | Location | Responsibilities |
-| --- | --- | --- |
-| Installation | `installer/main.py`, `packages/` | XDG plans, preflight, reviewed Pacman and AUR operations, staged Lua verification, deployment and recovery. |
-| Transactions | `backend/transaction.py` | Locked callers, durable journals, atomic replacement, ownership and mode preservation, recovery and stale-file detection. |
-| Configuration | `backend/preferences.py`, `backend/hypr.py` | Typed preferences, Lua and Hyprlang overrides, live reload, settings history and profile-specific theme selection. |
-| Styles | `backend/styles.py`, `config/quickshell/DesktopShell.qml` | Provider composition, Quickshell IPC and health checks. Existing notification and bar owners keep control during migration. |
-| Settings | `config/quickshell/SettingsWindow.qml`, `backend/cli.py` | Asynchronous operations, navigation, theme preview, desktop tools and legacy settings adapters. |
-| Keybindings | `backend/bindings.py`, `config/quickshell/ShortcutEditor.qml` | Live inspection, normalization, submap and flag awareness, project shortcut persistence and conflict checks. |
-| Wallpaper and themes | `backend/wallpaper.py`, `backend/rofi.py`, `themes/` | Active daemon detection, per-output wallpaper history, optional Wallust generation and upstream launcher themes. |
-| Baseline audit | `backend/audit.py` | Private read-only collection and comparison of the live session. |
-
-The installer deploys application code under `$XDG_DATA_HOME/cerelac-rice`. Preferences and generated configuration live under `$XDG_CONFIG_HOME/cerelac-rice`. Recovery journals and history live under `$XDG_STATE_HOME/cerelac-rice`. Generated Rofi themes use the XDG cache.
-
-Migration adds a marked loader to the default Hyprland entrypoint. The installed KoolDots variant has one identifiable **Super+Shift+E** registration. The migration adapter changes its command in place and preserves its flags, description, position and original recovery command. The installer keeps the pre-migration bytes. A generic adapter leaves an unknown shortcut owner in charge and exposes the settings window through its desktop entry.
-
-## Audited baseline
-
-A private live capture on November 30, 2026 recorded Hyprland 0.57.2, Quickshell 0.3.2, 205 bindings and an empty compositor configuration error list. The runtime uses Lua, awww, a customized Quickshell Glyph shell, a user-managed Hypridle service and PipeWire. The Glyph shell already owns the notification D-Bus name. Waybar and SwayNC are masked. Hardware and local paths remain in the private capture.
-
-The active compositor reports the dwindle layout, border width 3, gaps 2 and 6, rounding 17, opacity 1.0 and 0.95, and blur and shadows enabled. The checked-in animation definitions preserve the installed window, layer, workspace and fade curves. The private audit includes monitor positions, scaling, input devices, services and file fingerprints.
-
-## Quick Settings inventory
-
-The menu behind **Super+Shift+E** offered four categories and repeated shortcuts in its main menu. The adapter resolves each destination separately.
-
-| Installed category | Operations carried into settings |
+| Path | Responsibility |
 | --- | --- |
-| User Settings | User app defaults, environment, keybindings, startup, window and layer rules, settings, decorations, animations, laptop input, monitors and Hyprview layout. |
-| System Settings | Default shortcut, startup, window rule, layer rule and settings source editors. |
-| Toggle Options | Waybar weather units and clock format, and game mode. |
-| Misc | Starship, SDDM wallpaper, Kitty and Ghostty themes, Wlogout theme and wallpaper, SwayNC theme, monitor arrangement and presets, GTK and Qt 5/6 controls, Hyprlock wallpaper, animation presets, Rofi themes, keybinding search and five rainbow-border modes. |
+| `install.sh`, `update.sh`, `restore.sh`, `uninstall.sh` | Entry points and minimal Python or graphical prerequisite bootstrap |
+| `installer/main.py`, `installer/ui.py` | System detection, conflict review, mode selection, transaction orchestration, and terminal UI |
+| `installer/gui.py` | GTK4 wizard. Review and installation run on background threads. The UI displays backend stages and subprocess output. |
+| `installer/payload.py` | Installation paths, portable links, optional wallpaper import, preserved overrides, staged Lua checks |
+| `installer/package_manager.py` | Arch package resolution, full package upgrade, unprivileged AUR build |
+| `backend/transaction.py`, `installer/recovery.py`, `installer/log.py` | Atomic file operations, interruption journal, named backups, and logs |
+| `backend/audit.py`, `backend/parity.py` | Read-only workstation audit and source-tree comparison |
+| `config/classic/`, `assets/`, `packages/` | Configuration, redistributable assets, and package lists |
 
-The original scripts remain responsible for their submenu behavior and prerequisites. For example, monitor arrangement invokes the installed nwg-displays handoff and profile importer, and the rainbow controls retain installed scripts and refresh behavior. The settings window identifies unavailable legacy commands and puts the original menu in Advanced.
+The backend computes a fingerprint of the reviewed plan and recomputes it under the installation lock on confirmation. It creates a backup before the package transaction, then validates the Lua tree in an isolated home using `luac` and Hyprland's `--verify-config`. File contents, link targets, and modes are validated against the plan after deployment. The manifest is written only after those checks. An interrupted file transaction is recoverable through the journal. Pacman and AUR package changes are system operations, separate from file restoration.
 
-## Comparison
+The installer identifies common KoolDots, HyDE and End-4 layouts. A legacy primary entry point that conflicts with migration is included in the review and backup. When compatible KoolDots overrides exist, the preserved Lua files also enter validation. For other layouts, files outside the reviewed plan stay in place. External programs or services belonging to a previous rice may need to be disabled by its owner. File deployment never deletes a whole configuration directory.
 
-The baseline compares normalized live bindings, animation definitions, key appearance options, connected monitor settings, layer namespaces, selected service states and compositor errors. Hyprland exposes internal IDs for Lua dispatchers. The comparison matches the public structure and stable dispatcher identity and omits process-local numeric IDs and Lua callback addresses. The audit establishes the starting conditions. End-to-end equivalence on the original laptop requires a real migration and a second capture.
+The main workflow expects standard Arch home paths for XDG configuration, data and state because the captured desktop scripts use those paths directly. Existing symlinks at a managed file path participate in backups. Ancestor symlinks that redirect deployment are rejected.
+
+The GTK package bootstrap can use terminal sudo or a graphical Polkit prompt. The wizard can also invoke sudo's own graphical askpass helper for package operations. Running either interface as root is unsupported.
