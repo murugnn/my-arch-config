@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Remove temporary Circle to Search session captures safely.
+
+set -euo pipefail
+SELF_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+TARGET="${1:-}"
+[[ -n "$TARGET" ]] || exit 0
+exec python3 "$SELF_DIR/cts.py" cleanup "$TARGET"

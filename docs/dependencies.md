@@ -10,6 +10,7 @@ The files in `packages/` are the installer's package inputs. The official transa
 | Wallpaper daemon, palette generation, image and video transformations | `awww`, `imagemagick`, `ffmpeg`, AUR `wallust` |
 | Lock, idle, night light, power, color picker and portals | `hyprlock`, `hypridle`, `hyprsunset`, `hyprpicker`, AUR `wlogout`, `hyprpolkitagent`, both XDG portal backends |
 | Clipboard, captures, audio, media and tray | `wl-clipboard`, `cliphist`, `grim`, `slurp`, `swappy`, `wf-recorder`, `pipewire`, `wireplumber`, `pipewire-pulse`, `pipewire-alsa`, `alsa-utils`, `pamixer`, `pavucontrol`, `playerctl`, `networkmanager`, `network-manager-applet`, `bluez`, `bluez-utils`, `upower`. PulseAudio command-line clients come from `libpulse`. |
+| Circle to Search (capture, OCR, search) | `quickshell`, `grim`, `imagemagick`, `wl-clipboard`, `tesseract`, `tesseract-data-eng`, `curl`, `xdg-utils`, `libnotify` |
 | Settings, files, default apps and terminals | `nwg-look`, `nwg-displays`, `qt5ct`, `qt6ct`, `kvantum`, `kvantum-qt5`, `thunar`, `gvfs`, `udisks2`, `udiskie`, `mousepad`, `kitty`, `ghostty`, AUR `zen-browser-bin` |
 | Shell, system information and embedded helper workflows | `zsh`, `starship`, `zsh-autosuggestions`, `zsh-syntax-highlighting`, `lsd`, `fzf`, `fastfetch`, `btop`, `cava`, `socat`, `inotify-tools`, `python-requests`, `python-pyquery`, AUR `oh-my-zsh-git` |
 | Themes, icons, fonts and cursor | Bundled Flat Remix GTK, Kvantum, and open fonts. Official font packages and Papirus. AUR `flat-remix`, `bibata-cursor-theme-bin`, `ttf-victor-mono`. |

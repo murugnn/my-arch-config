@@ -14,6 +14,7 @@ pipewire-alsa
 wireplumber
 networkmanager
 network-manager-applet
+ufw
 bluez
 bluez-utils
 brightnessctl
@@ -25,6 +26,7 @@ cliphist
 grim
 slurp
 swappy
+libvips
 imagemagick
 ffmpeg
 libnotify
@@ -52,6 +54,8 @@ fzf
 jq
 bc
 curl
+tesseract
+tesseract-data-eng
 git
 unzip
 python-requests

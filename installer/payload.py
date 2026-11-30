@@ -33,6 +33,8 @@ PERSONAL_HYPR = {
 
 def add_tree(changes, source, destination):
     for path in sorted(source.rglob("*")):
+        if "__pycache__" in path.parts or path.suffix == ".pyc":
+            continue
         if path.is_symlink():
             target = os.readlink(path)
             changes[destination / path.relative_to(source)] = link(target)
@@ -101,6 +103,11 @@ def files(env, args):
             add_tree(changes, source, cfg / source.name)
     add_tree(changes, ROOT / "assets/fonts", data_home() / "fonts/cerelac-rice")
     add_tree(changes, ROOT / "assets/themes", home / ".themes")
+    cts_dest = data_home() / "cerelac-rice/scripts/circle-to-search"
+    add_tree(changes, ROOT / "scripts/circle-to-search", cts_dest)
+    changes[home / ".local/bin/cerelac-circle-to-search"] = link(
+        os.path.relpath(cts_dest / "launch", home / ".local/bin")
+    )
     for name in ("gtk.css", "gtk-dark.css"):
         source = (CAPTURE / "gtk-4.0" / name).resolve()
         asset = source.relative_to(ROOT / "assets/themes")

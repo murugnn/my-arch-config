@@ -24,8 +24,18 @@ The helper uses Arch's `start-hyprland`. If you choose the optional SDDM package
 
 To use the captured prompt as your login shell, select Zsh with `chsh -s /usr/bin/zsh` before your next login.
 
-- `Super+Shift+E` opens the original KoolDots customization menu.
+- `Super+Shift+E` opens the original KoolDots customization menu (including `Circle to Search Settings`).
 - `Super+Shift+K` lists shortcuts from the Lua-generated binding cache.
+- `Super+Shift+X` launches **Cerelac Circle to Search** (`~/.local/bin/cerelac-circle-to-search`).
+
+### Cerelac Circle to Search
+
+Press `Super+Shift+X` to freeze the current screens in a native Quickshell Wayland layer-shell overlay and draw a **Circle**, **Lasso** (freehand), or **Rectangle** selection (use `Tab` or `1`/`2`/`3` to switch modes, drag edges/corners or interior to adjust, right-click to clear, `Enter` to confirm, `Esc` to cancel, or hold `Shift` while selecting to keep the action toolbar open).
+
+- **Actions**: Visual search (`Search`), local Tesseract OCR (`Text`), URL-encoded web query (`Web`), Google Translate (`Translate`), clipboard copy (`Copy`), PNG save (`Save`), and `Cancel`.
+- **Google Lens & Fallback**: Only the cropped region is prepared for search—full desktop screenshots are never uploaded, and third-party image hosts are never used. Visual search submits directly through your default browser (`xdg-open`) via a temporary local form; if Lens upload is unavailable or unreachable, the cropped image is copied to your clipboard and the provider page is opened for manual upload.
+- **Privacy & Cleanup**: Captures run inside a private `0700` directory under `$XDG_RUNTIME_DIR/cerelac-circle-to-search` with no persistent OCR/image logging and automatic cleanup on cancel or completion.
+- **Configuration**: Open `Super+Shift+E` -> `Circle to Search Settings` (or `~/.config/hypr/scripts/CircleToSearchSettings.sh`) to configure selection mode, auto-search, toolbar visibility, search providers, OCR/translation languages, Wallust/custom accent outline, dim level, animation speed, save directory, browser behavior, and retention. Additional OCR languages require installing the matching `tesseract-data-<lang>` Arch package.
 - The desktop and lock screen start with blank wallpaper backgrounds. Place images in the `wallpapers` directory under your XDG Pictures directory, or import your own images during installation.
 
 ```bash

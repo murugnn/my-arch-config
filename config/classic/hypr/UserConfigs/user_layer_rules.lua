@@ -48,3 +48,19 @@ local apply_layer_rule = user_layer_rules_helper.apply_layer_rule
 --   blur = true,
 --   ignore_alpha = 0,
 -- })
+
+apply_layer_rule({
+  name = "glyph-layers-no-anim",
+  match = {
+    namespace = "^glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|prefs|hot|cal|wall|back|system|agent|overview)$",
+  },
+  no_anim = true,
+})
+
+apply_layer_rule({
+  name = "circle-to-search-no-anim",
+  match = {
+    namespace = "^circle-to-search$",
+  },
+  no_anim = true,
+})

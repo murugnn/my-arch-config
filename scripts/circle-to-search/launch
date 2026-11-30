@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Launch Cerelac Circle to Search on demand without leaving a persistent daemon.
+
+set -euo pipefail
+
+SELF_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+RUNTIME_BASE="${XDG_RUNTIME_DIR:-/tmp}"
+if [[ ! -d "$RUNTIME_BASE" || ! -O "$RUNTIME_BASE" ]]; then
+  RUNTIME_BASE="/tmp/cerelac-circle-to-search-${UID:-$(id -u)}"
+fi
+RTS_DIR="${RUNTIME_BASE}/cerelac-circle-to-search"
+mkdir -p "$RTS_DIR"
+chmod 700 "$RTS_DIR"
+
+LOCK_FILE="${RTS_DIR}/overlay.lock"
+exec 9>"$LOCK_FILE"
+chmod 600 "$LOCK_FILE"
+if command -v flock >/dev/null 2>&1; then
+  if ! flock -n 9; then
+    notify-send -a "Circle to Search" "Already active" "Close the current Circle to Search overlay first." 2>/dev/null || true
+    exit 0
+  fi
+fi
+
+for cmd in python3 grim magick wl-copy; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    notify-send -u critical -a "Circle to Search" "Missing dependency: $cmd" "Run installer/update to install required tools." 2>/dev/null || true
+    exit 1
+  fi
+done
+
+QS_BIN="$(command -v qs || command -v quickshell || true)"
+if [[ -z "$QS_BIN" ]]; then
+  notify-send -u critical -a "Circle to Search" "Missing dependency: quickshell" "Install quickshell to use Circle to Search." 2>/dev/null || true
+  exit 1
+fi
+
+QML_ENTRY="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/circle-to-search/shell.qml"
+if [[ ! -f "$QML_ENTRY" ]]; then
+  REPO_QML="$(cd -- "$SELF_DIR/../.." && pwd)/config/classic/quickshell/circle-to-search/shell.qml"
+  if [[ -f "$REPO_QML" ]]; then
+    QML_ENTRY="$REPO_QML"
+  else
+    notify-send -u critical -a "Circle to Search" "Overlay QML missing" "Expected $QML_ENTRY" 2>/dev/null || true
+    exit 1
+  fi
+fi
+
+# Reap any stale sessions older than 1 hour before starting
+python3 "$SELF_DIR/cts.py" cleanup-stale 2>/dev/null || true
+
+SESSION_DIR="$(mktemp -d "${RTS_DIR}/session-XXXXXX")"
+chmod 700 "$SESSION_DIR"
+
+cleanup_on_exit() {
+  local retention_file="${SESSION_DIR}/.keep-delay"
+  if [[ -f "$retention_file" ]]; then
+    local delay
+    delay="$(tr -cd '0-9' < "$retention_file")"
+    delay="${delay:-15}"
+    rm -f "$SESSION_DIR"/full-*.png 2>/dev/null || true
+    (sleep "$delay" && "$SELF_DIR/cleanup" "$SESSION_DIR" >/dev/null 2>&1 || true) 9>&- </dev/null >/dev/null 2>&1 &
+  elif [[ ! -f "${SESSION_DIR}/.keep-manual" ]]; then
+    "$SELF_DIR/cleanup" "$SESSION_DIR" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_on_exit EXIT INT TERM
+
+# Capture screen(s) strictly BEFORE starting overlay so UI is never in capture
+"$SELF_DIR/capture" "$SESSION_DIR"
+
+export CTS_SESSION_DIR="$SESSION_DIR"
+export CTS_SCRIPTS_DIR="$SELF_DIR"
+export QT_LOGGING_RULES="${QT_LOGGING_RULES:-qt.qpa.wayland.textinput.warning=false}"
+
+"$QS_BIN" --no-duplicate -p "$QML_ENTRY" >/dev/null 2>&1 || true

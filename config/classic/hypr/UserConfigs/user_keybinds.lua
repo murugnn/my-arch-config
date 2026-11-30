@@ -171,6 +171,22 @@ bind(
   { description = "Toggle Nothing Glyph bar" }
 )
 
+unbind("SUPER", "W")
+bind(
+  "SUPER",
+  "W",
+  exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh walls"),
+  { description = "Nothing Glyph wallpaper and effects picker" }
+)
+
+unbind("SUPER SHIFT", "X")
+bind(
+  "SUPER SHIFT",
+  "X",
+  exec_cmd("$HOME/.config/hypr/scripts/CircleToSearch.sh"),
+  { description = "Circle to Search" }
+)
+
 -- VirtualBox keyboard passthrough
 submap.man(
     "vm_passthrough",
