@@ -49,7 +49,6 @@ fastfetch
 zsh
 lsd
 fzf
-gum
 jq
 bc
 curl

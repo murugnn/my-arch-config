@@ -7,15 +7,12 @@ The Arch Linux Hyprland desktop maintained by [murugnn](https://github.com/murug
 Use a regular user on an up-to-date Arch Linux system with internet access and administrative access for packages. Keep the complete checkout available, including for TTY recovery.
 
 ```bash
-./install.sh                           # Graphical installer when GTK4 and a display are available
-./install.sh --gui                     # Open GTK4 explicitly
-./install.sh --tui --fresh --dry-run   # Inspect a fresh TTY installation
-./install.sh --tui --fresh
+./install.sh                    # Open the terminal checklist
+./install.sh --fresh --dry-run  # Preview a fresh install
+./install.sh --fresh
 ```
 
-With no display, `./install.sh` opens the terminal installer. Both interfaces review the same package, file, and recovery plan. `--yes` skips interactive confirmation after plan construction. Migration still requires `--replace-existing` when conflicting files are listed.
-
-The graphical installer opens with a checklist based on JaKooLit’s Arch installer flow. Use the arrow keys to move through optional components, Space to toggle them, and Review to see the actual installation plan. [JaKooLit Arch installer](https://github.com/JaKooLit/Arch-Hyprland/blob/main/install.sh)
+The installer uses Whiptail in the current terminal, as JaKooLit’s Arch installer does. Use the arrow keys to move, Space to toggle options, and Tab to reach OK or Cancel. After the checklist, review the package, file, and backup plan and confirm before applying it. `--yes` uses the supplied flags and approves the plan without prompting. Conflicting files still need explicit approval through the prompt or `--replace-existing`. [JaKooLit Arch installer](https://github.com/JaKooLit/Arch-Hyprland/blob/main/install.sh)
 
 Start Hyprland from a local TTY.
 
@@ -32,8 +29,8 @@ To use the captured prompt as your login shell, select Zsh with `chsh -s /usr/bi
 - The desktop and lock screen start with blank wallpaper backgrounds. Place images in the `wallpapers` directory under your XDG Pictures directory, or import your own images during installation.
 
 ```bash
-./install.sh --tui --fresh --wallpaper ~/Pictures/wallpapers/desktop.png --lock-wallpaper ~/Pictures/wallpapers/lock.png
-./install.sh --tui --fresh --with blueman sddm
+./install.sh --fresh --wallpaper ~/Pictures/wallpapers/desktop.png --lock-wallpaper ~/Pictures/wallpapers/lock.png
+./install.sh --fresh --with blueman sddm
 ```
 
 See [dependency and hardware notes](docs/dependencies.md) for required Arch and AUR packages, optional components, and system services.
@@ -41,15 +38,15 @@ See [dependency and hardware notes](docs/dependencies.md) for required Arch and 
 ## Migrate, maintain or recover
 
 ```bash
-./install.sh --tui --migrate --dry-run
-./install.sh --tui --migrate --replace-existing
-./update.sh --tui
-./install.sh --tui --repair
-./install.sh --tui --backup
-./install.sh --tui --list-backups
-./restore.sh --tui
-./install.sh --tui --restore-backup BACKUP_ID
-./uninstall.sh --tui
+./install.sh --migrate --dry-run
+./install.sh --migrate --replace-existing
+./update.sh
+./install.sh --repair
+./install.sh --backup
+./install.sh --list-backups
+./restore.sh
+./install.sh --restore-backup BACKUP_ID
+./uninstall.sh
 ```
 
 Migration reviews collisions and backs up affected files individually. Compatible KoolDots monitor, input, shortcut, and other personal overrides are preserved by default. Use `--no-preserve` when you want the captured defaults on a migration. For other Hyprland configurations, review the backup and transfer hardware or personal settings to the KoolDots Lua modules after installation.

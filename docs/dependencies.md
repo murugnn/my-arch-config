@@ -13,7 +13,7 @@ The files in `packages/` are the installer's package inputs. The official transa
 | Settings, files, default apps and terminals | `nwg-look`, `nwg-displays`, `qt5ct`, `qt6ct`, `kvantum`, `kvantum-qt5`, `thunar`, `gvfs`, `udisks2`, `udiskie`, `mousepad`, `kitty`, `ghostty`, AUR `zen-browser-bin` |
 | Shell, system information and embedded helper workflows | `zsh`, `starship`, `zsh-autosuggestions`, `zsh-syntax-highlighting`, `lsd`, `fzf`, `fastfetch`, `btop`, `cava`, `socat`, `inotify-tools`, `python-requests`, `python-pyquery`, AUR `oh-my-zsh-git` |
 | Themes, icons, fonts and cursor | Bundled Flat Remix GTK, Kvantum, and open fonts. Official font packages and Papirus. AUR `flat-remix`, `bibata-cursor-theme-bin`, `ttf-victor-mono`. |
-| Installer front end and build | `python`, `python-gobject`, `gtk4` for GUI, `gum` for interactive TTY, `base-devel` and `git` for AUR. |
+| Installer front end and build | `python`, `libnewt` for interactive Whiptail dialogs, `base-devel` and `git` for AUR. |
 
 The Arch base system supplies the shell, GNU tools, DBus and systemd. The installation enables the captured per-user PipeWire and WirePlumber links and includes Hyprland's polkit agent configuration. The installer leaves system networking, Bluetooth service enablement, and display-manager choice to the administrator. For example, the tray uses NetworkManager when it is the configured network service.
 

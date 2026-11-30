@@ -80,7 +80,7 @@ def environment():
     config, syntax = hypr.entrypoint()
     programs = {program: shutil.which(program) for program in (
         "pacman", "sudo", "yay", "paru", "Hyprland", "start-hyprland", "qs", "waybar", "swaync",
-        "rofi", "awww", "swww", "wallust", "wpctl", "nmcli", "lspci", "systemctl", "gum", "git", "fc-cache",
+        "rofi", "awww", "swww", "wallust", "wpctl", "nmcli", "lspci", "systemctl", "git", "fc-cache",
     )}
     gpu = []
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
@@ -117,26 +117,6 @@ def environment():
     }
 
 
-def has_display():
-    return bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
-
-
-def should_use_gui(args, gui_available=True):
-    if args.mode in ("backup", "list-backups", "restore-backup"):
-        if args.gui:
-            raise RuntimeError("Use the terminal for named backup commands.")
-        return False
-    if args.dry_run:
-        return False
-    if args.gui:
-        if not has_display():
-            raise RuntimeError("The graphical installer requires a Wayland or X11 session. Use --tui from a TTY.")
-        if not gui_available:
-            raise RuntimeError("GTK4 and python-gobject are required for --gui. Use --tui from a terminal.")
-        return True
-    return has_display() and gui_available and not (args.tui or args.mode or args.yes or args.dry_run)
-
-
 def parser():
     args = argparse.ArgumentParser(description="Install or recover the captured cerelac-rice desktop on Arch Linux.")
     modes = args.add_mutually_exclusive_group()
@@ -145,9 +125,7 @@ def parser():
     modes.add_argument("--minimal", dest="mode", action="store_const", const="fresh",
                        help="install the full captured desktop on minimal Arch")
     modes.add_argument("--restore-backup", dest="backup_id", metavar="ID")
-    interface = args.add_mutually_exclusive_group()
-    interface.add_argument("--gui", action="store_true")
-    interface.add_argument("--tui", "--no-gui", action="store_true")
+    args.add_argument("--tui", "--no-gui", action="store_true", help=argparse.SUPPRESS)
     args.add_argument("--dry-run", action="store_true")
     args.add_argument("--yes", action="store_true", help="approve the reviewed plan without a second prompt")
     args.add_argument("--replace-existing", action="store_true", help="allow backed-up migration of conflicting files")
@@ -380,7 +358,7 @@ def describe(plan, manifest, journal):
     return lines
 
 
-def execute(args, env, manifest, journal, *, reviewed=None, askpass=None, log=print):
+def execute(args, env, manifest, journal, *, reviewed=None, log=print):
     state = manifest.parent
     if args.dry_run:
         return make_plan(args, env, read_json(manifest), manifest, journal)
@@ -429,7 +407,7 @@ def execute(args, env, manifest, journal, *, reviewed=None, askpass=None, log=pr
         changes = {Path(row["path"]): row["after"] for row in rows}
 
         def stage():
-            package_manager.apply(plan["packages"], yes=True, askpass=askpass, emit=log, log=log)
+            package_manager.apply(plan["packages"], yes=True, emit=log, log=log)
             log("Validating the captured Lua desktop in an isolated staging home…")
             payload.verify_config({**changes, **{Path(p): data for p, data in plan["preservedLua"].items()}})
             log("Deploying reviewed file changes…")
@@ -475,37 +453,49 @@ def run(args):
     if args.mode == "list-backups":
         print("\n".join(recovery.list_backups()) or "No backups.")
         return
-    from installer import gui
-    if should_use_gui(args, gui.available()):
-        if not env["arch"]:
-            raise RuntimeError("The installer targets Arch Linux.")
-        return gui.run_installer(args, env, manifest, journal)
     installed = read_json(manifest)
     if not env["arch"] and installed_mode(args, env, installed) not in ("restore", "uninstall", "backup", "restore-backup"):
         raise RuntimeError("The installer targets Arch Linux.")
-    if not (args.yes or args.dry_run or args.mode or args.backup_id) and sys.stdin.isatty():
+    interactive = not (args.yes or args.dry_run) and ui.interactive()
+    if interactive and not (args.mode or args.backup_id):
         choices = (["restore"] if pending_journal(journal) else
                    ["update", "repair", "restore", "uninstall", "backup"] if installed else
                    ["migrate"] if env["existing"] else ["fresh"])
-        ui.banner("Captured Arch Hyprland desktop")
-        print("\n".join(system_summary(env)))
-        args.mode = ui.choose("Select an operation", choices, default=choices[0])
+        args.mode = ui.choose_operation(choices) if len(choices) > 1 else choices[0]
+    mode = installed_mode(args, env, installed)
+    if interactive and mode in ui.INSTALL_MODES:
+        ui.choose_components(args, mode)
+
+    def show_plan(plan):
+        summary = describe(plan, manifest, journal)
+        if interactive:
+            ui.review("Installation plan", [
+                *summary, "", "Detected system", *system_summary(env), "",
+                "Configuration paths", *(row["path"] for row in plan["records"]),
+            ])
+        else:
+            print("\n".join(summary))
+
     plan = make_plan(args, env, installed, manifest, journal)
-    print("\n".join(describe(plan, manifest, journal)))
+    show_plan(plan)
     if args.dry_run:
         for row in plan["records"]:
             print(row["path"])
         return
     if plan["blockers"]:
-        if plan.get("collisions") and not args.yes and sys.stdin.isatty() and ui.confirm(
-                "Back up and replace the conflicting files?", default=False):
+        if interactive and plan.get("collisions") and not args.replace_existing:
+            if not ui.confirm("Back up and replace the conflicting files?"):
+                raise ui.Cancelled
             args.replace_existing = True
             plan = make_plan(args, env, installed, manifest, journal)
-            print("\n".join(describe(plan, manifest, journal)))
+            show_plan(plan)
         if plan["blockers"]:
             raise RuntimeError("\n".join(plan["blockers"]))
-    if not args.yes and (not sys.stdin.isatty() or not ui.confirm("Apply the reviewed operation?", default=False)):
-        raise RuntimeError("Operation declined.")
+    if interactive:
+        if not ui.confirm("Apply the reviewed operation?"):
+            raise ui.Cancelled
+    elif not args.yes:
+        raise RuntimeError("Run in a terminal to review and confirm, or pass --yes.")
     execute(args, env, manifest, journal, reviewed=fingerprint(plan))
 
 
@@ -517,6 +507,9 @@ def main():
     signal.signal(signal.SIGHUP, interrupted)
     try:
         return run(parser().parse_args()) or 0
+    except ui.Cancelled:
+        print("Operation cancelled.")
+        return 0
     except (KeyboardInterrupt, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"cerelac-rice: {error or 'interrupted'}", file=sys.stderr)
         return 1

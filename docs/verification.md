@@ -32,15 +32,16 @@ The following checks use a TTY, headless validator, or programmatic callbacks.
 
 | Check | Result |
 | --- | --- |
-| Installer arguments and dry runs | Fresh and graphical-backend previews produced the same reviewed plan in empty homes and made no configuration or state files. |
+| Installer arguments and dry runs | Fresh previews build the package and file plan in an empty home without creating configuration or installation state. |
+| Terminal checklist | A pseudoterminal test selected an optional package with Space in Whiptail, verified it in the plan, and declined confirmation in an empty test home. |
 | Shell, Python, Lua and configuration | Installer ShellCheck, Bash and Zsh syntax checks, Python compilation, Lua compilation, Hyprland's configuration verifier and generated cache, Rofi's theme validator, executable permissions and symlink closure checks passed. |
 | Captured source lint | The captured shell and QML code retains upstream diagnostics such as word splitting, unqualified references and custom or context-dependent imports. Shell syntax passed. The QML check was static. |
 | Original customization menu | A command-stub test captured the output of the original menu script and its Misc submenu without opening Rofi. Both included the expected options. |
-| Unit and integration | Backend tests cover package resolution, helper bootstrap commands, fresh and repeated deployment, KoolDots and generic migration, preservation, repair, backup, restore, uninstall, interruption recovery, state detection and the GUI review/apply callbacks. |
+| Unit and integration | Backend tests cover checklist review and cancellation, package resolution, helper bootstrap commands, fresh and repeated deployment, KoolDots and generic migration, preservation, repair, backup, restore, uninstall, interruption recovery and state detection. |
 | Isolated Arch deployment | A signed Arch bootstrap installed the official dependencies and bootstrapped yay-bin. The full TTY install finished with all eight required AUR packages and wrote the validated installation manifest. The disposable test disabled package debug and strip processing to expedite the Flat Remix icon build. |
 | Recovery and maintenance on Arch | A separate empty test home passed fresh configuration deployment with `--skip-aur`, repeated update, repair, backup, restore and uninstall. A cancelled package operation recovered its file journal. |
 | JaKooLit migration on Arch | Migrated the pinned `c093e836764d62346390ba307c9163ca11d0229b` configuration in a separate test home, then restored its original entry point byte for byte. |
 | Serial boot | The Arch installation ISO booted to its login prompt in a disposable QEMU instance using only its serial console. |
-| Graphical verification | Awaiting manual VirtualBox testing of the wizard, desktop startup, bar, notifications, Rofi, the original menu, lock screen and animations. |
+| Graphical verification | Awaiting manual VirtualBox testing of desktop startup, bar, notifications, Rofi, the original menu, lock screen and animations. |
 
 See the [installation and recovery commands](../README.md).

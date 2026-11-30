@@ -39,7 +39,6 @@ def run_process(argv, *, env=None, cwd=None, log=None):
         return
     with subprocess.Popen(
         argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL if env and env.get("SUDO_ASKPASS") else None,
         text=True, errors="replace", bufsize=1,
     ) as process:
         try:
@@ -53,7 +52,7 @@ def run_process(argv, *, env=None, cwd=None, log=None):
             raise
 
 
-def apply(plan, *, yes, askpass, emit, log):
+def apply(plan, *, yes, emit, log):
     missing, aur, helper = plan["missing"], plan["aur"], plan["helper"]
     if not (missing or aur):
         emit("Required packages are already installed.")
@@ -62,14 +61,10 @@ def apply(plan, *, yes, askpass, emit, log):
         raise RuntimeError("Package installation must be started by a regular user.")
     options = ["--noconfirm"] if yes else []
     env = dict(os.environ)
-    sudo = ["sudo"]
-    if askpass:
-        sudo += ["-A"]
-        env.update(SUDO_ASKPASS=str(askpass), PACMAN_AUTH="sudo -A")
     # Refresh and upgrade as one transaction before building AUR packages,
     # including the case where the official set is already complete.
     emit("Synchronizing Arch and installing official packages…")
-    run_process([*sudo, "pacman", "-Syu", "--needed", *options, *missing], env=env, log=log)
+    run_process(["sudo", "pacman", "-Syu", "--needed", *options, *missing], env=env, log=log)
     if aur and not helper:
         emit("Building the yay-bin helper as the installing user…")
         with tempfile.TemporaryDirectory(prefix="cerelac-aur-") as tmp:
@@ -81,8 +76,7 @@ def apply(plan, *, yes, askpass, emit, log):
             raise RuntimeError("The AUR bootstrap finished without providing yay or paru.")
     if aur:
         emit("Installing the selected AUR packages…")
-        auth = ["--sudoflags=-A"] if askpass else []
-        run_process([helper, "-S", "--needed", *auth, *options, *aur], env=env, log=log)
+        run_process([helper, "-S", "--needed", *options, *aur], env=env, log=log)
     have = {line.split()[0] for line in inventory()}
     if absent := set(missing + aur) - have:
         raise RuntimeError("Required packages missing after installation: " + ", ".join(sorted(absent)))

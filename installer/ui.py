@@ -1,71 +1,110 @@
-"""Interactive Gum terminal UI with ANSI fallback for cerelac-rice installer."""
+"""Whiptail checklist, plan review, and confirmation in the current terminal."""
 import shutil
 import subprocess
 import sys
+import tempfile
+import textwrap
 
-RED = "\033[38;2;215;25;33m"
-TEAL = "\033[38;2;155;214;204m"
-BOLD = "\033[1m"
-DIM = "\033[2m"
-RESET = "\033[0m"
-
-
-def has_gum():
-    return bool(shutil.which("gum")) and sys.stdin.isatty() and sys.stdout.isatty()
-
-
-def banner(subtitle="Arch Linux · Hyprland · KoolDots"):
-    if has_gum():
-        subprocess.run(
-            ["gum", "style", "--border", "rounded", "--border-foreground", "212",
-             "--padding", "1 2", "--margin", "1 0", f"cerelac-rice\n{subtitle}"],
-            check=False,
-        )
-    else:
-        print(f"\n{BOLD}{TEAL}cerelac-rice{RESET}  {DIM}│  {subtitle}{RESET}\n")
-
-
-def note(text):
-    print(f"  {DIM}{text}{RESET}")
-
-
-def heading(text):
-    print(f"\n{BOLD}{text}{RESET}")
-
-
-def choose(prompt, options, default=None):
-    if not sys.stdin.isatty():
-        return default or options[0]
-    if has_gum():
-        args = ["gum", "choose", "--header", prompt]
-        if default and default in options:
-            args += ["--selected", default]
-        res = subprocess.run([*args, *options], text=True, capture_output=True)
-        if res.returncode == 0 and res.stdout.strip():
-            return res.stdout.strip()
-    heading(prompt)
-    for idx, opt in enumerate(options, 1):
-        mark = "*" if opt == default else " "
-        print(f"  [{idx}] {mark} {opt}")
-    while True:
-        raw = input(f"Choose [1-{len(options)}] (default {default or options[0]}): ").strip()
-        if not raw:
-            return default or options[0]
-        if raw.isdigit() and 1 <= int(raw) <= len(options):
-            return options[int(raw) - 1]
-        if raw in options:
-            return raw
+OPERATIONS = {
+    "fresh": "Fresh installation",
+    "migrate": "Migrate existing Hyprland configuration",
+    "update": "Update cerelac-rice",
+    "repair": "Repair cerelac-rice",
+    "restore": "Restore previous configuration",
+    "uninstall": "Uninstall cerelac-rice",
+    "backup": "Back up managed configuration",
+}
+INSTALL_MODES = {"fresh", "migrate", "update", "repair"}
+COMPONENTS = {
+    "sddm": "SDDM login manager",
+    "blueman": "Bluetooth manager",
+    "pokemon-colorscripts-git": "Pokémon terminal artwork",
+    "mpv": "MPV media player",
+    "yt-dlp": "Video downloader",
+    "mpvpaper": "Video wallpaper support",
+    "power-profiles-daemon": "Power profiles",
+    "ddcutil": "External monitor brightness",
+    "gpu-screen-recorder": "GPU Screen Recorder",
+    "nwg-dock-hyprland": "Optional dock",
+    "gtk4": "GTK 4 libraries",
+    "gtk2": "Legacy GTK 2 libraries",
+    "gtk-engine-murrine": "GTK 2 Murrine theme engine",
+}
 
 
-def confirm(prompt, default=False):
-    if not sys.stdin.isatty():
-        return default
-    if has_gum():
-        flag = "--default=yes" if default else "--default=no"
-        res = subprocess.run(["gum", "confirm", flag, prompt])
-        return res.returncode == 0
-    suffix = "[Y/n]" if default else "[y/N]"
-    reply = input(f"{prompt} {suffix} ").strip().lower()
-    if not reply:
-        return default
-    return reply in {"y", "yes"}
+class Cancelled(Exception):
+    """The user closed a dialog or declined a confirmation."""
+
+
+def interactive():
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def dialog(title, *args):
+    program = shutil.which("whiptail")
+    if not program:
+        raise RuntimeError("The terminal installer requires whiptail (Arch package libnewt).")
+    result = subprocess.run(
+        [program, "--backtitle", "cerelac-rice · Arch Linux Hyprland", "--title", title, *args],
+        stderr=subprocess.PIPE, text=True,
+    )
+    if result.returncode:
+        message = result.stderr.strip()
+        if result.returncode in (1, 255) and not message:
+            raise Cancelled
+        raise RuntimeError(message or f"Whiptail exited with status {result.returncode}.")
+    return result.stderr.strip()
+
+
+def dimensions():
+    columns, rows = shutil.get_terminal_size((80, 24))
+    return min(28, rows - 2), min(88, columns - 2)
+
+
+def choose_operation(options):
+    height, width = dimensions()
+    items = [item for mode in options for item in (mode, OPERATIONS[mode])]
+    return dialog(
+        "Select an operation", "--notags", "--default-item", options[0], "--menu",
+        "Use the arrow keys to choose an operation.", str(height), str(width),
+        str(min(len(options), max(1, height - 9))), *items,
+    )
+
+
+def choose_components(args, mode):
+    height, width = dimensions()
+    rows = [(name, label, name in args.optional) for name, label in COMPONENTS.items()]
+    if mode != "fresh":
+        rows.append(("preserve", "Preserve compatible settings", not args.no_preserve))
+    rows.append(("skip-aur", "Skip required AUR packages", args.skip_aur))
+    items = [field for name, label, selected in rows for field in (name, label, "ON" if selected else "OFF")]
+    selected = set(dialog(
+        "Select installation options", "--notags", "--separate-output", "--checklist",
+        "The captured desktop is included. Use Space to toggle options\nand Tab to reach OK or Cancel.",
+        str(height), str(width), str(min(len(rows), max(1, height - 9))), *items,
+    ).splitlines())
+
+    args.optional = [name for name in args.optional if name not in COMPONENTS]
+    args.optional.extend(name for name in COMPONENTS if name in selected)
+    if mode != "fresh":
+        args.no_preserve = "preserve" not in selected
+    args.skip_aur = "skip-aur" in selected
+
+
+def review(title, lines):
+    height, width = dimensions()
+    wrapper = textwrap.TextWrapper(width=max(1, width - 6), break_on_hyphens=False)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="cerelac-review-") as report:
+        for line in lines:
+            report.write(wrapper.fill(line) + "\n")
+        report.flush()
+        dialog(title, "--scrolltext", "--ok-button", "Continue", "--textbox", report.name, str(height), str(width))
+
+
+def confirm(prompt):
+    _, width = dimensions()
+    try:
+        dialog("Confirm operation", "--defaultno", "--yesno", prompt, "10", str(width))
+    except Cancelled:
+        return False
+    return True

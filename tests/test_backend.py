@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from backend.common import read_json, state_home, write_json
 from backend.transaction import entries, image, snapshot, transact
-from installer import gui, main, package_manager, payload, recovery
+from installer import main, package_manager, payload, recovery, ui
 
 
 class InstallerTests(unittest.TestCase):
@@ -163,23 +163,38 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.entry.read_text(), "-- old")
         self.assertFalse(self.journal.exists())
 
-    def test_gui_callbacks_review_and_apply_same_plan(self):
+    def test_reviewed_plan_cannot_change_before_apply(self):
         args = self.args("--fresh")
-        plan, reviewed, shown = gui.prepare_review(args, self.env, self.manifest, self.journal)
-        self.assertEqual(gui.initial_mode(args, self.env, self.manifest, self.journal), "fresh")
-        self.assertIn(str(self.entry), shown)
-        self.assertIn("Official packages", shown)
-        self.assertEqual(plan["mode"], "fresh")
+        plan = self.plan(args)
         with self.assertRaisesRegex(RuntimeError, "changed since review"):
-            gui.apply_review(args, self.env, self.manifest, self.journal, "stale", lambda _: None)
+            main.execute(args, self.env, self.manifest, self.journal, reviewed="stale", log=lambda _: None)
         events = []
-        gui.apply_review(args, self.env, self.manifest, self.journal, reviewed, events.append)
+        main.execute(args, self.env, self.manifest, self.journal, reviewed=main.fingerprint(plan), log=events.append)
         self.assertTrue(any("Installation complete" in line for line in events))
 
-    def test_environment_selection_and_path_escape(self):
-        self.assertFalse(main.should_use_gui(main.parser().parse_args(["--tui"])))
-        with self.assertRaisesRegex(RuntimeError, "Wayland or X11"):
-            main.should_use_gui(main.parser().parse_args(["--gui"]))
+    def test_terminal_checklist_review_and_cancel(self):
+        args = main.parser().parse_args([])
+        self.env["arch"] = True
+        with patch("installer.main.environment", return_value=self.env), \
+                patch("installer.main.system_summary", return_value=["Test system"]), \
+                patch("installer.ui.interactive", return_value=True), \
+                patch("installer.ui.dialog", side_effect=["blueman", "", ""]) as dialog, \
+                patch("installer.main.execute") as execute:
+            main.run(args)
+        self.assertEqual(args.mode, "fresh")
+        self.assertEqual(args.optional, ["blueman"])
+        self.assertEqual([call.args[0] for call in dialog.call_args_list],
+                         ["Select installation options", "Installation plan", "Confirm operation"])
+        self.assertEqual(execute.call_args.kwargs["reviewed"], main.fingerprint(self.plan(args)))
+        with patch("installer.main.environment", return_value=self.env), \
+                patch("installer.ui.interactive", return_value=True), \
+                patch("installer.ui.dialog", side_effect=ui.Cancelled), \
+                patch("installer.main.execute") as execute, self.assertRaises(ui.Cancelled):
+            main.run(main.parser().parse_args([]))
+        execute.assert_not_called()
+        self.assertFalse(self.manifest.exists())
+
+    def test_path_escape(self):
         self.hypr.parent.mkdir()
         self.hypr.symlink_to("/tmp", target_is_directory=True)
         with self.assertRaisesRegex(RuntimeError, "crosses a symlink"):
@@ -225,11 +240,11 @@ class PackageTests(unittest.TestCase):
                 patch("installer.package_manager.os.geteuid", return_value=1000), \
                 patch("installer.package_manager.shutil.which", return_value="/usr/bin/yay"), \
                 patch("installer.package_manager.inventory", return_value=[f"{name} 1" for name in plan["missing"] + plan["aur"]]):
-            package_manager.apply(plan, yes=True, askpass=Path("/tmp/mock-auth"), emit=print, log=None)
+            package_manager.apply(plan, yes=True, emit=print, log=None)
         commands = [entry.args[0] for entry in run.call_args_list]
-        self.assertEqual(commands[0][:6], ["sudo", "-A", "pacman", "-Syu", "--needed", "--noconfirm"])
+        self.assertEqual(commands[0][:5], ["sudo", "pacman", "-Syu", "--needed", "--noconfirm"])
         self.assertEqual(commands[2], ["makepkg", "-si", "--noconfirm"])
-        self.assertEqual(commands[3][:4], ["/usr/bin/yay", "-S", "--needed", "--sudoflags=-A"])
+        self.assertEqual(commands[3][:4], ["/usr/bin/yay", "-S", "--needed", "--noconfirm"])
 
     def test_package_failure_reports_missing(self):
         plan = {"missing": ["hyprland"], "aur": [], "helper": None}
@@ -237,7 +252,7 @@ class PackageTests(unittest.TestCase):
                 patch("installer.package_manager.os.geteuid", return_value=1000), \
                 patch("installer.package_manager.inventory", return_value=[]):
             with self.assertRaisesRegex(RuntimeError, "missing after installation"):
-                package_manager.apply(plan, yes=True, askpass=None, emit=lambda _: None, log=None)
+                package_manager.apply(plan, yes=True, emit=lambda _: None, log=None)
 
 
 @unittest.skipUnless(shutil.which("Hyprland") and shutil.which("luac"), "Hyprland and Lua are required")
