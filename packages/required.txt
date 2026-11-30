@@ -1,0 +1,6 @@
+python
+lua
+hyprland
+quickshell
+qt6-declarative
+xdg-desktop-portal-hyprland

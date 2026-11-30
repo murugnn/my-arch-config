@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+case "${XDG_DATA_HOME:-}" in
+    /*) data_home=$XDG_DATA_HOME ;;
+    *) data_home=$HOME/.local/share ;;
+esac
+cd "$data_home/cerelac-rice"
+exec python3 -m backend.cli "$@"

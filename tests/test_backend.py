@@ -1,0 +1,293 @@
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+from backend import audit, bindings, hypr, preferences, styles
+from backend.common import project_config, read_json, state_home
+from backend.transaction import entries, image, rollback, snapshot, transact
+from installer import main as installer
+
+
+class Paths(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        overrides = {f"XDG_{kind.upper()}_HOME": str(self.root / kind) for kind in ("config", "data", "state")}
+        patcher = patch.dict(os.environ, overrides)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def path(self, name, text=None):
+        path = self.root / name
+        if text is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        return path
+
+
+class TransactionTests(Paths):
+    def test_failed_health_restores_bytes_mode_and_symlink(self):
+        one = self.path("config/file", "original")
+        one.chmod(0o640)
+        two = self.path("config/link")
+        two.symlink_to("file")
+        journal = self.path("state/journal.json")
+        original = snapshot(one), snapshot(two)
+        with self.assertRaisesRegex(RuntimeError, "health failure"):
+            transact(journal, {one: image(b"changed"), two: image(b"changed")}, lambda: self.fail_health())
+        self.assertEqual((snapshot(one), snapshot(two)), original)
+        self.assertFalse(journal.exists())
+
+    @staticmethod
+    def fail_health():
+        raise RuntimeError("health failure")
+
+    def test_staged_concurrent_edit_is_preserved(self):
+        one = self.path("config/one", "one")
+        two = self.path("config/two", "two")
+        journal = self.path("state/journal.json")
+        changes = {one: image(b"next"), two: image(b"next")}
+        records = entries(changes)
+        two.write_text("outside edit")
+        with self.assertRaisesRegex(RuntimeError, "changed"):
+            transact(journal, changes, records=records)
+        self.assertEqual(two.read_text(), "outside edit")
+        self.assertTrue(journal.exists())
+        two.write_text("two")
+        self.assertTrue(rollback(journal))
+        self.assertEqual(one.read_text(), "one")
+
+    def test_prepare_failure_never_deploys(self):
+        path = self.path("config/new")
+        journal = self.path("state/journal.json")
+        with self.assertRaisesRegex(RuntimeError, "health failure"):
+            transact(journal, {path: image(b"changed")}, prepare=self.fail_health)
+        self.assertFalse(path.exists())
+        self.assertFalse(journal.exists())
+
+    def test_interrupt_rolls_back_already_written_file(self):
+        path = self.path("config/file", "old")
+        journal = self.path("state/journal.json")
+
+        def interrupt():
+            raise KeyboardInterrupt("test interrupt")
+
+        with self.assertRaises(KeyboardInterrupt):
+            transact(journal, {path: image(b"new")}, interrupt)
+        self.assertEqual(path.read_text(), "old")
+
+
+class BindingTests(unittest.TestCase):
+    def custom(self, chord, duplicate=False):
+        return {"id": "custom", "chord": chord, "description": "Action",
+                "command": "printf %s ok", "enabled": True, "duplicate": duplicate}
+
+    def test_normalization_preserves_mouse_and_submap(self):
+        row = bindings.normalize_live({
+            "key": "mouse:272", "modmask": 64, "mouse": True, "release": True, "submap": "resize",
+            "arg": "12", "dispatcher": "HL.Dispatcher(move)",
+        })
+        self.assertEqual(row["chord"], "SUPER + mouse:272")
+        self.assertEqual(row["flags"], ["mouse", "release"])
+        self.assertTrue(row["opaque"])
+        self.assertEqual(row["submap"], "resize")
+
+    def test_protected_recovery_keys(self):
+        for chord in ("control + win + Return", "SHIFT + MOD4 + e", "WIN + Return"):
+            if chord.startswith("control"):
+                self.assertEqual(bindings.parse(chord)[0], 68)
+            else:
+                with self.assertRaisesRegex(ValueError, "reserved"):
+                    bindings.validate(self.custom(chord))
+
+    def test_conflict_with_universal_submap_and_intentional_duplicate(self):
+        runtime = [bindings.normalize_live({
+            "key": "F2", "modmask": 64, "submap": "resize", "submap_universal": "true",
+            "description": "Resize",
+        })]
+        with self.assertRaisesRegex(ValueError, "Resize"):
+            bindings.conflicts([self.custom("SUPER + f2")], runtime)
+        bindings.conflicts([self.custom("SUPER + f2", True)], runtime)
+
+    def test_release_and_separate_submaps_are_available(self):
+        runtime = [bindings.normalize_live(row) for row in [
+            {"key": "F2", "modmask": 64, "release": True},
+            {"key": "F2", "modmask": 64, "submap": "resize"},
+        ]]
+        bindings.conflicts([self.custom("SUPER + F2")], runtime)
+
+    def test_raw_argument_is_escaped_in_lua(self):
+        prefs = deepcopy(preferences.DEFAULT)
+        prefs["bindings"] = [self.custom("SUPER + F2")]
+        prefs["bindings"][0]["command"] = 'printf "%s" "$HOME"'
+        rendered = preferences.render(preferences.validate(prefs), "lua").decode()
+        self.assertIn('printf \\034%s\\034 \\034$HOME\\034', rendered)
+
+
+class PreferencesTests(Paths):
+    def setUp(self):
+        super().setUp()
+        self.path("config/hypr/hyprland.lua", "-- cerelac-rice managed loader")
+
+    def test_apply_and_undo_redo_restore_persistent_override(self):
+        old = preferences.read()
+        new = deepcopy(old)
+        new["options"] = {"border": 11}
+        with patch.object(hypr, "connected", return_value=False):
+            self.assertEqual(preferences.commit(lambda _: new, expected=old), new)
+            self.assertEqual(preferences.read(), new)
+            self.assertIn(b"border_size", (project_config() / "override.lua").read_bytes())
+            self.assertEqual(preferences.commit(lambda _: None, history_move="undo"), old)
+            self.assertEqual(preferences.commit(lambda _: None, history_move="redo"), new)
+
+    def test_live_apply_failure_rolls_back_and_reloads_old_values(self):
+        old = preferences.read()
+        new = deepcopy(old)
+        new["options"] = {"border": 11}
+        with patch.object(hypr, "connected", return_value=True), patch.object(
+            hypr, "config_errors", return_value=[]
+        ), patch.object(hypr, "reload_config", side_effect=[RuntimeError("invalid"), None]) as reload:
+            with self.assertRaisesRegex(RuntimeError, "invalid"):
+                preferences.commit(lambda _: new, expected=old)
+        self.assertEqual(preferences.read(), old)
+        self.assertEqual(reload.call_count, 2)
+
+    def test_invalid_types_ranges_and_stale_edit(self):
+        old = preferences.read()
+        for value in (True, -1, 16, "2"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                hypr.validate_option("border", value)
+        stale = {**old, "barSize": 42}
+        with self.assertRaisesRegex(RuntimeError, "another window"):
+            preferences.commit(lambda _: old, expected=stale)
+
+    def test_custom_style_keeps_settings_and_roundtrips(self):
+        old = preferences.read()
+        desired = {**old, "style": "custom", "reducedMotion": True}
+        desired["components"] = {**old["components"], "glyph": "nothing"}
+        desired["presets"] = {"test": deepcopy(desired["components"])}
+        desired["customThemes"] = {"favorite": {"label": "Favorite", **dict.fromkeys(preferences.PALETTE, "#771122")}}
+        desired["themes"]["custom"] = "favorite"
+        with patch.object(hypr, "connected", return_value=False):
+            preferences.commit(lambda _: desired)
+        result = read_json(preferences.path())
+        self.assertEqual(result["presets"]["test"], desired["components"])
+        self.assertTrue(result["reducedMotion"])
+        self.assertEqual(preferences.runtime_state(result)["palette"]["label"], "Favorite")
+
+    def test_style_refuses_external_provider_collision(self):
+        self.path("config/cerelac-rice/install.json", '{"profile":"kooldots"}')
+        with self.assertRaisesRegex(RuntimeError, "notification"):
+            preferences.commit(lambda old: {**old, "style": "nothing"})
+        self.assertFalse(preferences.path().exists())
+
+    def test_style_failed_activation_restores_preferences_and_provider(self):
+        old = preferences.read()
+        with patch.object(hypr, "connected", return_value=True), patch.object(
+            styles, "reconcile", side_effect=[RuntimeError("start failed"), None]
+        ) as reconcile:
+            with self.assertRaisesRegex(RuntimeError, "start failed"):
+                preferences.commit(lambda value: {**value, "style": "nothing"})
+        self.assertEqual(preferences.read(), old)
+        self.assertEqual(reconcile.call_args_list[-1].args, (old,))
+
+
+class InstallerTests(Paths):
+    def setUp(self):
+        super().setUp()
+        self.env = installer.environment()
+        self.env["programs"]["sudo"] = "/usr/bin/sudo"
+        self.manifest = state_home() / "installation.json"
+        self.journal = state_home() / "install-journal.json"
+        inventory = [f"{name} 1-1" for file in ("required.txt", "desktop.txt") for name in installer.names(file)]
+        for attr, value in {"package_inventory": inventory, "check_stage": None}.items():
+            patcher = patch.object(installer, attr, return_value=value)
+            self.addCleanup(patcher.stop)
+            patcher.start()
+
+    def run_install(self, *args):
+        parsed = installer.parser().parse_args([*args, "--yes"])
+        installer.install(parsed, installer.environment() | {
+            "programs": self.env["programs"], "packageLock": self.env["packageLock"],
+        }, self.manifest, self.journal)
+
+    def test_dry_run_creates_no_xdg_tree(self):
+        self.run_install("--dry-run", "--minimal")
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_fresh_update_and_remove(self):
+        self.run_install("--minimal")
+        original = self.path("config/hypr/hyprland.lua").read_bytes()
+        prefs = self.path("config/cerelac-rice/preferences.json", '{"reducedMotion":true}')
+        self.run_install("--update")
+        self.assertEqual(self.path("config/hypr/hyprland.lua").read_bytes(), original)
+        installer.removal(read_json(self.manifest), self.manifest, self.journal,
+                          installer.parser().parse_args(["--uninstall", "--yes"]))
+        self.assertFalse(self.path("config/hypr/hyprland.lua").exists())
+        self.assertTrue(prefs.is_file())
+
+    def test_migrate_audited_kooldots_shortcut_and_rollback(self):
+        root = self.path("config/hypr/hyprland.lua", '-- user config\n')
+        legacy = self.path("config/hypr/scripts/Kool_Quick_Settings.sh", "exit 0\n")
+        binds = self.path("config/hypr/configs/system_keybinds.lua",
+                          f'bind("SUPER SHIFT", "E", exec_cmd("{hypr.LEGACY}"), {{ description = "Quick settings menu" }})\n')
+        previous = binds.read_text()
+        self.run_install("--migrate")
+        self.assertIn("cerelac-rice", binds.read_text())
+        self.assertEqual(binds.read_text().count('bind("SUPER SHIFT", "E"'), 1)
+        self.run_install("--update")
+        self.assertEqual(root.read_text().count("managed loader start"), 1)
+        self.assertTrue(legacy.is_file())
+        installer.removal(read_json(self.manifest), self.manifest, self.journal,
+                          installer.parser().parse_args(["--uninstall", "--yes"]))
+        self.assertEqual(binds.read_text(), previous)
+        self.assertEqual(root.read_text(), "-- user config\n")
+
+    def test_generic_hyprlang_user_overrides_survive_migration(self):
+        config = self.path("config/hypr/hyprland.conf", "general:border_size = 5\n")
+        unmanaged = self.path("config/hypr/monitors.conf", "monitor = ,preferred,auto,1\n")
+        self.run_install("--migrate")
+        self.assertIn("source =", config.read_text())
+        self.assertEqual(unmanaged.read_text(), "monitor = ,preferred,auto,1\n")
+        self.assertEqual(read_json(project_config() / "install.json")["profile"], "external")
+
+    def test_modified_entry_blocks_uninstall_and_repair(self):
+        self.run_install("--fresh")
+        entry = self.path("config/hypr/hyprland.lua")
+        entry.write_text(entry.read_text() + "-- outside edit\n")
+        with self.assertRaisesRegex(RuntimeError, "externally"):
+            self.run_install("--repair")
+        with self.assertRaisesRegex(RuntimeError, "outside"):
+            installer.removal(read_json(self.manifest), self.manifest, self.journal,
+                          installer.parser().parse_args(["--uninstall", "--yes"]))
+        self.assertTrue(entry.read_text().endswith("-- outside edit\n"))
+
+    def test_missing_network_or_package_failure_leaves_configuration(self):
+        with patch.object(installer, "package_inventory", return_value=[]), patch.object(
+            subprocess, "run", side_effect=subprocess.CalledProcessError(1, "pacman")
+        ):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_install("--fresh")
+        self.assertFalse(self.path("config/hypr/hyprland.lua").exists())
+        self.assertFalse(self.journal.exists())
+
+    def test_insufficient_disk(self):
+        with patch.object(installer.shutil, "disk_usage", return_value=installer.shutil._ntuple_diskusage(1, 0, 1)):
+            with self.assertRaisesRegex(RuntimeError, "64 MiB"):
+                self.run_install("--minimal")
+
+
+class AuditTests(unittest.TestCase):
+    def test_incomplete_audit_cannot_pass_equivalence(self):
+        with self.assertRaisesRegex(ValueError, "Missing live binds"):
+            audit.signature({"runtime": {"binds": {"unavailable": "offline"}}})
+
+
+if __name__ == "__main__":
+    unittest.main()

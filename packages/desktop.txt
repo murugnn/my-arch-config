@@ -1,0 +1,12 @@
+awww
+brightnessctl
+hypridle
+hyprlock
+hyprpolkitagent
+kitty
+libnotify
+pipewire-pulse
+playerctl
+rofi
+ttf-liberation
+wireplumber

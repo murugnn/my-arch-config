@@ -1,0 +1,5 @@
+nwg-look
+qt5ct
+qt6ct
+waybar
+swaync
