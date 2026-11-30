@@ -25,10 +25,12 @@ set -uo pipefail
 
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 LOGFILE="$RUNTIME_DIR/hypridle-startup.log"
+GLYPH_IDLE="${XDG_STATE_HOME:-$HOME/.local/state}/rice/hypridle.conf"
 
 mode="start"
 case "${1:-}" in
   --dedupe-only | -d) mode="dedupe-only" ;;
+  --reload-glyph) mode="reload-glyph" ;;
 esac
 
 log() {
@@ -36,7 +38,7 @@ log() {
 }
 
 instance_pids() {
-  pgrep -x hypridle 2>/dev/null || true
+  pgrep -u "$UID" -x hypridle 2>/dev/null || true
 }
 
 wait_for_hypridle() {
@@ -51,6 +53,12 @@ wait_for_hypridle() {
 start_hypridle() {
   if [ -n "$(instance_pids)" ]; then
     return 0
+  fi
+
+  if [ -r "$GLYPH_IDLE" ]; then
+    hypridle -c "$GLYPH_IDLE" >/dev/null 2>&1 &
+    wait_for_hypridle
+    return
   fi
 
   if command -v systemctl >/dev/null 2>&1 &&
@@ -103,6 +111,15 @@ dedupe_hypridle() {
   return 0
 }
 
+if [ "$mode" = "reload-glyph" ]; then
+  systemctl --user stop hypridle.service >/dev/null 2>&1 || true
+  pkill -u "$UID" -x hypridle >/dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    [ -n "$(instance_pids)" ] || break
+    sleep 0.1
+  done
+  mode="start"
+fi
 if [ "$mode" = "start" ]; then
   start_hypridle
 fi

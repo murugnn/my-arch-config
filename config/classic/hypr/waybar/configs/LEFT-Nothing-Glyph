@@ -84,10 +84,11 @@
     "format-wifi": "󰖩",
     "format-ethernet": "󰖩",
     "format-disconnected": "󰀝",
+    "on-click": "$HOME/.config/hypr/scripts/GlyphLauncher.sh network",
     "on-click-right": "$HOME/.config/hypr/scripts/WaybarScripts.sh --nmtui",
-    "tooltip-format-wifi": "{essid} ({signalStrength}%)",
-    "tooltip-format-ethernet": "{ifname}: {ipaddr}",
-    "tooltip-format-disconnected": "Disconnected"
+    "tooltip-format-wifi": "{essid} ({signalStrength}%)\nLeft: Network Settings · Right: nmtui",
+    "tooltip-format-ethernet": "{ifname}: {ipaddr}\nLeft: Network Settings · Right: nmtui",
+    "tooltip-format-disconnected": "Disconnected\nLeft: Network Settings · Right: nmtui"
   },
 
   "pulseaudio#glyph": {
@@ -114,7 +115,7 @@
 
   "custom/swaync#glyph": {
     "tooltip": true,
-    "tooltip-format": "Left Click: Quick Notifications\nRight Click: Toggle Do Not Disturb",
+    "tooltip-format": "Left: Notifications · Middle: Notification & System Settings · Right: DND",
     "format": "{icon}",
     "format-icons": {
       "notification": "󰂚",
@@ -129,7 +130,8 @@
     "return-type": "json",
     "exec-if": "which swaync-client",
     "exec": "swaync-client -swb",
-    "on-click": "sleep 0.1 && swaync-client -t -sw",
+    "on-click": "sleep 0.1 && $HOME/.config/hypr/scripts/GlyphLauncher.sh quick",
+    "on-click-middle": "$HOME/.config/hypr/scripts/GlyphLauncher.sh system",
     "on-click-right": "swaync-client -d -sw",
     "escape": true
   },
@@ -137,8 +139,10 @@
   "custom/prefs#glyph": {
     "format": "󰍜",
     "tooltip": true,
-    "tooltip-format": "Quick Settings & Themes",
-    "on-click": "$HOME/.config/hypr/scripts/Kool_Quick_Settings.sh"
+    "tooltip-format": "Left: Rice Prefs · Middle: System Settings · Right: Kool Quick Settings",
+    "on-click": "$HOME/.config/hypr/scripts/GlyphLauncher.sh prefs",
+    "on-click-middle": "$HOME/.config/hypr/scripts/GlyphLauncher.sh system",
+    "on-click-right": "$HOME/.config/hypr/scripts/Kool_Quick_Settings.sh"
   },
 
   "battery#glyph-v": {

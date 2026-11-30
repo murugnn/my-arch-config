@@ -8,7 +8,7 @@ set -euo pipefail
 SCRIPTSDIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rice"
 MODE_FILE="${STATE_DIR}/bar-mode"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph-launcher"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph"
 SHELL_ENTRY="${CONFIG_DIR}/shell.qml"
 MINIMAL_ENTRY="${CONFIG_DIR}/minimal.qml"
 DBUS_SVC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services"
@@ -71,12 +71,12 @@ stop_waybar() {
 
 # Kill every qs process running glyph-launcher (whether shell.qml, minimal.qml, or directory form)
 stop_glyph_all() {
-  pkill -f "quickshell/glyph-launcher" >/dev/null 2>&1 || true
+  pkill -u "$UID" -f "^([^ ]*/)?(qs|quickshell) .*quickshell/(glyph|glyph-launcher)/(shell|minimal)\.qml" >/dev/null 2>&1 || true
   for _ in $(seq 1 25); do
-    pgrep -f "quickshell/glyph-launcher" >/dev/null 2>&1 || return 0
+    pgrep -u "$UID" -f "^([^ ]*/)?(qs|quickshell) .*quickshell/(glyph|glyph-launcher)/(shell|minimal)\.qml" >/dev/null 2>&1 || return 0
     sleep 0.05
   done
-  pkill -9 -f "quickshell/glyph-launcher" >/dev/null 2>&1 || true
+  pkill -9 -u "$UID" -f "^([^ ]*/)?(qs|quickshell) .*quickshell/(glyph|glyph-launcher)/(shell|minimal)\.qml" >/dev/null 2>&1 || true
 }
 
 dedupe_entry() {
@@ -99,7 +99,7 @@ start_entry() {
 
   # Never allow the opposite entrypoint (minimal.qml vs shell.qml) or bare directory form to coexist
   local pids pid cmd
-  pids="$(pgrep -f "quickshell/glyph-launcher" 2>/dev/null || true)"
+  pids="$(pgrep -u "$UID" -f "^([^ ]*/)?(qs|quickshell) .*quickshell/(glyph|glyph-launcher)/(shell|minimal)\.qml" 2>/dev/null || true)"
   for pid in $pids; do
     cmd="$(ps -o args= -p "$pid" 2>/dev/null || true)"
     case "$cmd" in

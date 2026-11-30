@@ -1,17 +1,7 @@
 /* ---- 💫 https://github.com/Nebelung-cloud/glyph-rice 💫 ---- */
-/* Nothing Glyph pill bar style (pair with LEFT-Nothing-Glyph or TOP-Nothing-Glyph) */
+/* Nothing Glyph pill bar style (pair with LEFT-Nothing-Glyph, RIGHT-Nothing-Glyph, TOP-Nothing-Glyph, or BOT-Nothing-Glyph) */
 
-@define-color glyph-s0 #000000;
-@define-color glyph-s1 #0E0E0E;
-@define-color glyph-s2 #1A1A1A;
-@define-color glyph-s3 #2A2A2A;
-@define-color glyph-muted #4A4A4A;
-@define-color glyph-dim #8C8C8C;
-@define-color glyph-fg #F2F2F2;
-@define-color glyph-red #D71921;
-@define-color glyph-red-bright #F0434B;
-@define-color glyph-green #9BB59A;
-@define-color glyph-yellow #D9C38A;
+@import "wallust/glyph-colors.css";
 
 * {
   font-family: "Space Grotesk", "Space Mono", "JetBrainsMono Nerd Font", monospace;

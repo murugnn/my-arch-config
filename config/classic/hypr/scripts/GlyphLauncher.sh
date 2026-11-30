@@ -8,6 +8,8 @@ set -euo pipefail
 SCRIPTSDIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts"
 TARGET="${1:-launcher}"
 ACTION="${2:-toggle}"
+ARG3="${3:-}"
+FALLBACK_SCRIPT=""
 
 case "$TARGET" in
   power|--power)
@@ -18,6 +20,27 @@ case "$TARGET" in
     TARGET="quick"
     FALLBACK_SCRIPT=""
     ;;
+  notifications|--notifications)
+    TARGET="system"
+    ACTION="notifications"
+    FALLBACK_SCRIPT=""
+    ;;
+  system|--system)
+    TARGET="system"
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/Kool_Quick_Settings.sh"
+    ;;
+  network|--network)
+    TARGET="system"
+    ACTION="openAt"
+    ARG3="NETWORK"
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/WaybarScripts.sh"
+    ;;
+  firewall|--firewall)
+    TARGET="system"
+    ACTION="openAt"
+    ARG3="FIREWALL"
+    FALLBACK_SCRIPT=""
+    ;;
   cal|--cal)
     TARGET="cal"
     FALLBACK_SCRIPT=""
@@ -25,6 +48,15 @@ case "$TARGET" in
   prefs|--prefs)
     TARGET="prefs"
     FALLBACK_SCRIPT="${SCRIPTSDIR}/Kool_Quick_Settings.sh"
+    ;;
+  wall|--wall|walls|--walls)
+    TARGET="walls"
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/WallpaperSelect.sh"
+    ;;
+  shot|--shot)
+    TARGET="shot"
+    if [ "${ACTION}" = "toggle" ]; then ACTION="open"; fi
+    FALLBACK_SCRIPT="${SCRIPTSDIR}/ScreenShot.sh"
     ;;
   bar|--bar)
     TARGET="bar"
@@ -36,7 +68,7 @@ case "$TARGET" in
     ;;
 esac
 
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph-launcher"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph"
 MODE="glyph"
 if [ -x "$SCRIPTSDIR/GlyphShell.sh" ]; then
   MODE="$("$SCRIPTSDIR/GlyphShell.sh" --status 2>/dev/null || echo glyph)"
@@ -68,7 +100,11 @@ if command -v qs >/dev/null 2>&1 && [ -f "$ENTRY" ]; then
     fi
   fi
 
-  if qs ipc -p "$ENTRY" call "${TARGET}" "${ACTION}" >/dev/null 2>&1; then
+  if [ -n "$ARG3" ]; then
+    if qs ipc -p "$ENTRY" call "${TARGET}" "${ACTION}" "${ARG3}" >/dev/null 2>&1; then
+      exit 0
+    fi
+  elif qs ipc -p "$ENTRY" call "${TARGET}" "${ACTION}" >/dev/null 2>&1; then
     exit 0
   fi
 fi

@@ -146,6 +146,35 @@ if [[ ! -d "$dir" ]]; then
 	mkdir -p "$dir"
 fi
 
+# Prefer the Nothing Glyph screenshot & annotation setup whenever Quickshell Glyph is running,
+# while preserving all existing screenshot keybinds identically.
+glyph_entry="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph/shell.qml"
+if [[ -x "${sDIR}/GlyphShell.sh" ]] && [[ "$("${sDIR}/GlyphShell.sh" --status 2>/dev/null || echo glyph)" = "waybar" ]]; then
+	glyph_entry="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph/minimal.qml"
+fi
+if command -v qs >/dev/null 2>&1 && [[ -f "$glyph_entry" ]] && qs ipc -p "$glyph_entry" show >/dev/null 2>&1; then
+	case "${1:-}" in
+		--area)
+			if qs ipc -p "$glyph_entry" call shot open >/dev/null 2>&1; then exit 0; fi
+			;;
+		--swappy|--swapp|--swap)
+			if qs ipc -p "$glyph_entry" call shot openEdit >/dev/null 2>&1; then exit 0; fi
+			;;
+		--now)
+			if qs ipc -p "$glyph_entry" call shot screen 0 >/dev/null 2>&1; then exit 0; fi
+			;;
+		--in5)
+			if qs ipc -p "$glyph_entry" call shot screen 5 >/dev/null 2>&1; then exit 0; fi
+			;;
+		--in10)
+			if qs ipc -p "$glyph_entry" call shot screen 10 >/dev/null 2>&1; then exit 0; fi
+			;;
+		--active|--win)
+			if qs ipc -p "$glyph_entry" call shot active >/dev/null 2>&1; then exit 0; fi
+			;;
+	esac
+fi
+
 if [[ "$1" == "--now" ]]; then
 	shotnow
 elif [[ "$1" == "--in5" ]]; then

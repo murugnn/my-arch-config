@@ -1,19 +1,21 @@
 /* ---- 💫 https://github.com/Adhil-ka/nothing-rice 💫 ---- */
 /* Nothing-inspired minimalist pill style (pair with configs/TOP-Nothing) */
 
+@import "wallust/glyph-colors.css";
+
 * {
-  font-family: "Nothing Font", "JetBrainsMono Nerd Font", "Font Awesome 7 Free", "JetBrains Mono", monospace;
+  font-family: "Nothing Font", "Space Grotesk", "JetBrainsMono Nerd Font", "Font Awesome 7 Free", monospace;
   font-size: 13px;
-  color: white;
+  color: @glyph-fg;
   min-height: 0;
 }
 
 /* Main Bar Window */
 window#waybar {
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: alpha(@glyph-s0, 0.72);
   border-radius: 20px;
   padding: 4px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid alpha(@glyph-fg, 0.12);
 }
 
 window#waybar.hidden {
@@ -28,20 +30,20 @@ window#waybar.empty #window {
 }
 
 tooltip {
-  background-color: rgba(12, 12, 14, 0.92);
+  background-color: alpha(@glyph-s1, 0.94);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid alpha(@glyph-fg, 0.16);
 }
 
 tooltip label {
-  color: white;
-  font-family: "Nothing Font", "JetBrainsMono Nerd Font", "Font Awesome 7 Free", "JetBrains Mono", monospace;
+  color: @glyph-fg;
+  font-family: "Nothing Font", "Space Mono", "JetBrainsMono Nerd Font", monospace;
   font-size: 13px;
 }
 
 /* ========== WORKSPACES ========== */
 #workspaces {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: alpha(@glyph-fg, 0.06);
   border-radius: 999px;
   padding: 4px 10px;
   margin: 0 10px;
@@ -54,26 +56,26 @@ tooltip label {
   margin: 0 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  color: #aaaaaa;
+  color: @glyph-dim;
   font-weight: bold;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #taskbar button.active,
 #workspaces button.active {
-  background-color: #ff003c;
-  color: white;
+  background-color: @glyph-accent;
+  color: @glyph-ink;
 }
 
 #taskbar button:hover,
 #workspaces button:hover {
-  background-color: rgba(255, 0, 60, 0.4);
-  color: white;
+  background-color: alpha(@glyph-accent, 0.4);
+  color: @glyph-fg;
 }
 
 #workspaces button.urgent {
-  background-color: rgba(255, 0, 60, 0.8);
-  color: white;
+  background-color: @glyph-red;
+  color: @glyph-fg;
 }
 
 /* ========== MODULES STYLE (CLOCK, POWER, ETC) ========== */
@@ -178,24 +180,24 @@ tooltip label {
 #custom-hyprpicker:hover,
 #custom-weather:hover,
 #custom-weather2:hover {
-  background-color: #ff003c;
-  color: white;
+  background-color: @glyph-accent;
+  color: @glyph-ink;
 }
 
 /* Custom Icon Colors */
 #custom-launcher,
 #custom-menu {
-  color: #ff003c;
+  color: @glyph-accent;
 }
 
 #custom-launcher:hover,
 #custom-menu:hover {
-  background-color: #ff003c;
-  color: white;
+  background-color: @glyph-accent;
+  color: @glyph-ink;
 }
 
 #custom-power {
-  color: white;
+  color: @glyph-fg;
 }
 
 /* Indicators */
@@ -204,7 +206,7 @@ tooltip label {
 #temperature.critical,
 #custom-hypridle.notactive,
 #idle_inhibitor.activated {
-  color: #ff003c;
+  color: @glyph-red;
 }
 
 #pulseaudio.muted:hover,
@@ -212,18 +214,18 @@ tooltip label {
 #temperature.critical:hover,
 #custom-hypridle.notactive:hover,
 #idle_inhibitor.activated:hover {
-  color: white;
+  color: @glyph-fg;
 }
 
 @keyframes blink {
   to {
-    background-color: #ff003c;
-    color: white;
+    background-color: @glyph-red;
+    color: @glyph-ink;
   }
 }
 
 #battery.critical:not(.charging) {
-  color: #ff003c;
+  color: @glyph-red;
   animation-name: blink;
   animation-duration: 1.5s;
   animation-timing-function: steps(12);
@@ -246,14 +248,14 @@ tooltip label {
   min-width: 80px;
   min-height: 5px;
   border-radius: 5px;
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: alpha(@glyph-fg, 0.15);
 }
 
 #backlight-slider highlight,
 #pulseaudio-slider highlight {
   min-height: 10px;
   border-radius: 5px;
-  background-color: #ff003c;
+  background-color: @glyph-accent;
 }
 
 #tray > *,
@@ -266,5 +268,5 @@ tooltip label {
 }
 
 #submap {
-  color: #ff003c;
+  color: @glyph-accent;
 }
