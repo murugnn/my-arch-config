@@ -34,7 +34,8 @@ PanelWindow {
         flow: root.vertical ? Flow.TopToBottom : Flow.LeftToRight
         spacing: 3
 
-        Button {
+        DesktopButton {
+            colors: root.desktop.colors
             id: launcher
             width: root.size - 8
             height: width
@@ -45,7 +46,8 @@ PanelWindow {
         }
         Repeater {
             model: Hyprland.workspaces.values.filter(workspace => workspace.monitor?.name === root.screen?.name && workspace.id > 0)
-            delegate: Button {
+            delegate: DesktopButton {
+                colors: root.desktop.colors
                 required property var modelData
                 width: root.size - 8
                 height: width
@@ -66,21 +68,24 @@ PanelWindow {
         spacing: 3
         layoutDirection: root.vertical ? Qt.LeftToRight : Qt.RightToLeft
 
-        Button {
+        DesktopButton {
+            colors: root.desktop.colors
             width: root.vertical ? root.size - 8 : 65
             height: root.size - 8
             text: Qt.formatDateTime(clock.date, root.vertical ? "HH\nmm" : "HH:mm")
             font.family: root.glyph ? "monospace" : "sans-serif"
             onClicked: root.desktop.quick()
         }
-        Button {
+        DesktopButton {
+            colors: root.desktop.colors
             visible: root.desktop.battery?.isPresent ?? false
             width: root.size - 8
             height: width
             text: Math.round((root.desktop.battery?.percentage ?? 0) * 100) + "%"
             onClicked: root.desktop.quick()
         }
-        Button {
+        DesktopButton {
+            colors: root.desktop.colors
             width: root.size - 8
             height: width
             text: root.desktop.notices.length ? String(root.desktop.notices.length) : "≡"

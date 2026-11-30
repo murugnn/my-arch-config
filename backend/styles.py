@@ -145,9 +145,19 @@ def reconcile(prefs):
                 time.sleep(0.1)
             else:
                 raise RuntimeError("The project notification provider did not register")
-        result = ipc(DESKTOP, "desktop", "ping")
-        if result.returncode or result.stdout.strip() != "true":
-            raise RuntimeError("The desktop shell did not answer its health check")
+        deadline = time.monotonic() + 20
+        detail = "no response"
+        while time.monotonic() < deadline:
+            try:
+                result = ipc(DESKTOP, "desktop", "ping")
+            except subprocess.TimeoutExpired:
+                detail = "IPC timed out"
+            else:
+                if not result.returncode and result.stdout.strip() == "true":
+                    return
+                detail = result.stderr.strip() or result.stdout.strip() or "no response"
+            time.sleep(0.25)
+        raise RuntimeError(f"The desktop shell did not answer its health check: {detail}")
     except BaseException:
         stop(DESKTOP)
         raise

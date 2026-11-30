@@ -32,7 +32,7 @@ PanelWindow {
 
         RowLayout {
             Label { Layout.fillWidth: true; text: "Quick settings"; color: root.desktop.colors.foreground; font.pixelSize: 23 }
-            Button { id: closeButton; text: "Close"; onClicked: root.visible = false }
+            DesktopButton { colors: root.desktop.colors; id: closeButton; text: "Close"; onClicked: root.visible = false }
         }
 
         RowLayout {
@@ -45,7 +45,8 @@ PanelWindow {
                 ToolTip.visible: hovered
                 ToolTip.text: "Playback volume"
             }
-            Button {
+            DesktopButton {
+                colors: root.desktop.colors
                 text: root.desktop.audio?.muted ? "Unmute" : "Mute"
                 enabled: root.desktop.audio !== null
                 onClicked: root.desktop.audio.muted = !root.desktop.audio.muted
@@ -54,9 +55,9 @@ PanelWindow {
 
         RowLayout {
             visible: Boolean(root.desktop.components.control)
-            Button { text: "Brightness −"; onClicked: root.desktop.tool("desktop", "bright-down") }
-            Button { text: "Brightness +"; onClicked: root.desktop.tool("desktop", "bright-up") }
-            Button { text: "Settings"; onClicked: root.desktop.tool("settings") }
+            DesktopButton { colors: root.desktop.colors; text: "Brightness −"; onClicked: root.desktop.tool("desktop", "bright-down") }
+            DesktopButton { colors: root.desktop.colors; text: "Brightness +"; onClicked: root.desktop.tool("desktop", "bright-up") }
+            DesktopButton { colors: root.desktop.colors; text: "Settings"; onClicked: root.desktop.tool("settings") }
         }
 
         RowLayout {
@@ -67,7 +68,8 @@ PanelWindow {
                 text: root.desktop.player?.trackTitle ?? ""
                 elide: Text.ElideRight
             }
-            Button {
+            DesktopButton {
+                colors: root.desktop.colors
                 text: root.desktop.player?.isPlaying ? "Pause" : "Play"
                 enabled: root.desktop.player?.canTogglePlaying ?? false
                 onClicked: root.desktop.player?.togglePlaying()
@@ -98,7 +100,7 @@ PanelWindow {
                     wrapMode: Text.WordWrap
                     textFormat: Text.PlainText
                 }
-                Button { text: "Dismiss"; onClicked: parent.modelData.dismiss() }
+                DesktopButton { colors: root.desktop.colors; text: "Dismiss"; onClicked: parent.modelData.dismiss() }
             }
         }
     }

@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -18,7 +19,10 @@ from backend.common import (
 from backend.transaction import entries, image, rollback, snapshot, transact
 
 MARK = "cerelac-rice managed loader"
-BIN = "${XDG_DATA_HOME:-$HOME/.local/share}/cerelac-rice/bin/cerelac-rice"
+
+
+def binary_command():
+    return shlex.quote(str(data_home() / NAME / "bin/cerelac-rice"))
 
 
 def names(file):
@@ -77,7 +81,7 @@ def hook(source, syntax):
         if count != 1 or start in source or end in source:
             raise RuntimeError("The existing generated configuration loader has unexpected markers")
     overlay = project_config() / f"override.{syntax}"
-    launch = '"' + BIN + '" session-start'
+    launch = binary_command() + " session-start"
     if syntax == "lua":
         load = f"do\n    local path = {hypr.lua_string(str(overlay))}\n    local file = io.open(path)\n    if file then file:close(); dofile(path) end\nend"
     else:
@@ -106,18 +110,18 @@ def plan_files(env, mode, installed):
     which_settings = "portable" if fresh else "external"
 
     if fresh:
-        binary_command = '"' + BIN + '"'
+        binary = binary_command()
         source = (ROOT / "config/hypr/fresh.lua").read_text()
         source += (ROOT / "config/hypr/animations.lua").read_text()
-        source += f'\nhl.bind("SUPER + SHIFT + E", hl.dsp.exec_cmd({hypr.lua_string(binary_command + " settings")}), {{ description = "Desktop settings" }})\n'
-        source += f'hl.bind("SUPER + Space", hl.dsp.exec_cmd({hypr.lua_string(binary_command + " launcher")}), {{ description = "Application launcher" }})\n'
+        source += f'\nhl.bind("SUPER + SHIFT + E", hl.dsp.exec_cmd({hypr.lua_string(binary + " settings")}), {{ description = "Desktop settings" }})\n'
+        source += f'hl.bind("SUPER + Space", hl.dsp.exec_cmd({hypr.lua_string(binary + " launcher")}), {{ description = "Application launcher" }})\n'
         hardware_keys = {
             "XF86AudioRaiseVolume": "volume-up", "XF86AudioLowerVolume": "volume-down",
             "XF86AudioMute": "mute", "XF86AudioMicMute": "mic", "XF86MonBrightnessUp": "bright-up",
             "XF86MonBrightnessDown": "bright-down",
         }
         for key, action in hardware_keys.items():
-            cmd = hypr.lua_string(binary_command + " desktop " + action)
+            cmd = hypr.lua_string(binary + " desktop " + action)
             repeat = "false" if action in {"mute", "mic"} else "true"
             source += f'hl.bind("{key}", hl.dsp.exec_cmd({cmd}), {{ description = "{action}", locked = true, repeating = {repeat} }})\n'
         startup = (
@@ -144,7 +148,10 @@ def plan_files(env, mode, installed):
                 if len(match) == 1:
                     # Match the audited registration, then replace its command alone.
                     start, end = match[0].span("command")
-                    replacement = 'sh -c \'tool="' + BIN + '"; if [ -x "$tool" ] && "$tool" settings; then exit 0; fi; exec "' + hypr.LEGACY + '"\''
+                    app = binary_command()
+                    legacy = shlex.quote(str(config.parent / "scripts/Kool_Quick_Settings.sh"))
+                    fallback = f"if [ -x {app} ] && {app} settings; then exit 0; fi; exec {legacy}"
+                    replacement = "sh -c " + shlex.quote(fallback)
                     value = bind_source[:start - 1] + hypr.lua_string(replacement) + bind_source[end + 1:]
                     original = snapshot(bindfile)
                     changes[bindfile] = image(value.encode(), original["mode"], original["owner"])
