@@ -12,8 +12,16 @@ plugins=(
     zsh-syntax-highlighting
 )
 
+if [ ! -f "$ZSH/oh-my-zsh.sh" ] && [ -f /usr/share/oh-my-zsh/oh-my-zsh.sh ]; then
+    ZSH=/usr/share/oh-my-zsh
+    plugins=(archlinux git)
+fi
 if [ -f "$ZSH/oh-my-zsh.sh" ]; then
     source "$ZSH/oh-my-zsh.sh"
+fi
+if [ "$ZSH" = /usr/share/oh-my-zsh ]; then
+    source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+    source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 fi
 
 # Display Pokemon-colorscripts

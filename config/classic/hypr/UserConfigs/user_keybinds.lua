@@ -170,3 +170,13 @@ bind(
   exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh bar toggle"),
   { description = "Toggle Nothing Glyph bar" }
 )
+
+-- VirtualBox keyboard passthrough
+submap.man(
+    "vm_passthrough",
+    "SUPER SHIFT F12",
+    "SUPER Escape",
+    function()
+        -- Disable normal host bindings inside this submap.
+    end
+)
