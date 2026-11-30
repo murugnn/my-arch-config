@@ -1,0 +1,29 @@
+name: Validate desktop platform
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: shellcheck install.sh update.sh uninstall.sh restore.sh scripts/cerelac-rice
+
+  arch-config:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validators
+        run: pacman -Syu --needed --noconfirm python lua hyprland quickshell qt6-declarative desktop-file-utils
+      - name: Validate QML and Lua
+        run: |
+          /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml config/quickshell/*.qml
+          for file in config/hypr/*.lua; do luac -p "$file"; done
+          python3 -m unittest discover -s tests -v

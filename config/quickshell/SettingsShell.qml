@@ -8,7 +8,7 @@ ShellRoot {
 
     IpcHandler {
         target: "settings"
-        function show(): void { settingsWindow.open() }
+        function openWindow(): void { settingsWindow.open() }
         function hide(): void { settingsWindow.visible = false }
         function shown(): bool { return settingsWindow.visible }
     }

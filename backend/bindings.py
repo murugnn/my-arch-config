@@ -33,7 +33,10 @@ def normalize_live(row):
     label = row.get("description") or ""
     dispatcher = row.get("dispatcher", "")
     argument = row.get("arg", "")
-    opaque = dispatcher.startswith("HL.") and str(argument).isdigit()
+    anonymous = re.fullmatch(r"function: 0x[0-9a-fA-F]+", dispatcher) is not None
+    if anonymous:
+        dispatcher = "Lua callback"
+    opaque = anonymous or dispatcher.startswith("HL.") and str(argument).isdigit()
     return {
         "chord": show(row["modmask"], key), "key": key, "mask": row["modmask"],
         "submap": submap, "universal": str(row.get("submap_universal", False)).lower() == "true",

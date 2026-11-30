@@ -98,6 +98,13 @@ class BindingTests(unittest.TestCase):
         self.assertTrue(row["opaque"])
         self.assertEqual(row["submap"], "resize")
 
+    def test_lua_function_addresses_are_normalized_across_reloads(self):
+        original = {"key": "Q", "modmask": 64, "description": "Close window"}
+        first = {**original, "dispatcher": "function: 0x555aaaa"}
+        second = {**original, "dispatcher": "function: 0x566bbbc"}
+        self.assertEqual(bindings.normalized_baseline([first]), bindings.normalized_baseline([second]))
+        self.assertEqual(bindings.normalize_live(first)["dispatcher"], "Lua callback")
+
     def test_protected_recovery_keys(self):
         for chord in ("control + win + Return", "SHIFT + MOD4 + e", "WIN + Return"):
             if chord.startswith("control"):

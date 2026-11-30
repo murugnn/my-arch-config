@@ -91,7 +91,7 @@ def settings_window():
     if not shutil.which("qs"):
         raise RuntimeError("Quickshell is required to open settings")
     start(SETTINGS)
-    result = ipc(SETTINGS, "settings", "show")
+    result = ipc(SETTINGS, "settings", "openWindow")
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "The settings window did not open")
 
