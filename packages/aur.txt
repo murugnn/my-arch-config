@@ -1,4 +1,9 @@
 wallust
 wlogout
+waybar-weather
+ttf-victor-mono
+gtk-engine-murrine
+gtk2
+pokemon-colorscripts-git
 bibata-cursor-theme-bin
-swww
+mpvpaper

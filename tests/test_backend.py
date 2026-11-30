@@ -270,14 +270,33 @@ class InstallerTests(Paths):
     def test_minimal_update_and_remove(self):
         self.run_install("--minimal")
         original = self.path("config/hypr/hyprland.lua").read_bytes()
-        prefs = self.path("config/cerelac-rice/preferences.json")
-        self.assertTrue(prefs.is_file())
+        prefs = self.path("config/cerelac-rice/preferences.json", '{"reducedMotion":true}')
         self.run_install("--update")
         self.assertEqual(self.path("config/hypr/hyprland.lua").read_bytes(), original)
         installer.removal(read_json(self.manifest), self.manifest, self.journal,
                           installer.parser().parse_args(["--uninstall", "--yes"]))
         self.assertFalse(self.path("config/hypr/hyprland.lua").exists())
         self.assertTrue(prefs.is_file())
+
+    def test_fresh_deploys_host_desktop_and_virtualbox_adaptations(self):
+        inv = [f"{name} 1-1" for file in ("required.txt", "desktop.txt") for name in installer.names(file)]
+        inv.extend(["mesa 1-1", "virtualbox-guest-utils 1-1"])
+        with patch.object(installer, "package_inventory", return_value=inv):
+            parsed = installer.parser().parse_args(["--fresh", "--skip-aur", "--yes"])
+            installer.install(parsed, installer.environment() | {
+                "programs": {**self.env["programs"], "systemctl": None},
+                "packageLock": False,
+                "drmOutputs": ["Virtual-1"],
+                "virt": "oracle",
+                "gpu": [],
+            }, self.manifest, self.journal)
+        self.assertTrue(self.path("config/quickshell/glyph-launcher/shell.qml").is_file())
+        self.assertTrue(self.path("state/rice/bar-mode").is_file())
+        self.assertEqual(self.path("state/rice/bar-mode").read_text().strip(), "glyph")
+        self.assertIn("Kool_Quick_Settings.sh", self.path("config/hypr/configs/system_keybinds.lua").read_text())
+        self.assertIn("Virtual-1", self.path("config/hypr/UserConfigs/monitors.lua").read_text())
+        self.assertIn("WLR_NO_HARDWARE_CURSORS", self.path("config/hypr/UserConfigs/vm_overrides.lua").read_text())
+        self.assertTrue(self.path("local/bin/start-cerelac-hyprland").is_file() or (self.root / ".local/bin/start-cerelac-hyprland").is_file())
 
     def test_migrate_audited_kooldots_shortcut_and_rollback(self):
         root = self.path("config/hypr/hyprland.lua", '-- user config\n')
@@ -286,8 +305,9 @@ class InstallerTests(Paths):
                           f'bind("SUPER SHIFT", "E", exec_cmd("{hypr.LEGACY}"), {{ description = "Quick settings menu" }})\n')
         previous = binds.read_text()
         self.run_install("--migrate")
-        self.assertIn("cerelac-rice", binds.read_text())
-        self.assertEqual(binds.read_text().count('bind("SUPER SHIFT", "E"'), 1)
+        # Original Kool_Quick_Settings binding is preserved verbatim during Phase 1 migration.
+        self.assertEqual(binds.read_text(), previous)
+        self.assertEqual(root.read_text().count("managed loader start"), 1)
         self.run_install("--update")
         self.assertEqual(root.read_text().count("managed loader start"), 1)
         self.assertTrue(legacy.is_file())

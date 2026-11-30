@@ -1,0 +1,17 @@
+{
+    "blur": true,
+    "border": 3,
+    "customWindows": true,
+    "dnd": false,
+    "game": false,
+    "gapsIn": 2,
+    "gapsOut": 6,
+    "motion": true,
+    "night": false,
+    "noteDeck": 5,
+    "noteTime": 6,
+    "powerMode": 2,
+    "shadow": true,
+    "ultra": false,
+    "warmth": 4300
+}

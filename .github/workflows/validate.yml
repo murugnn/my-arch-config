@@ -22,8 +22,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install validators
         run: pacman -Syu --needed --noconfirm python lua hyprland quickshell qt6-declarative desktop-file-utils
-      - name: Validate QML and Lua
+      - name: Validate Lua, QML, and Tests
         run: |
-          /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml config/quickshell/SettingsShell.qml config/quickshell/SettingsWindow.qml config/quickshell/StyleEditor.qml config/quickshell/ShortcutEditor.qml config/quickshell/AnimationEditor.qml config/quickshell/WallpaperEditor.qml config/quickshell/RulesEditor.qml config/quickshell/SystemPages.qml
           for file in config/hypr/*.lua config/classic/hypr/*.lua config/classic/hypr/lua/*.lua config/classic/hypr/configs/*.lua config/classic/hypr/UserConfigs/*.lua; do luac -p "$file"; done
+          /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml config/quickshell/SettingsShell.qml config/quickshell/SettingsWindow.qml config/quickshell/StyleEditor.qml config/quickshell/ShortcutEditor.qml config/quickshell/AnimationEditor.qml config/quickshell/WallpaperEditor.qml config/quickshell/RulesEditor.qml config/quickshell/SystemPages.qml
           python3 -m unittest discover -s tests -v

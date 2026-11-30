@@ -1,52 +1,52 @@
 # cerelac-rice
 
-A Hyprland desktop customization project maintained by [murugnn](https://github.com/murugnn). It provides a Quickshell settings application, a Nothing-inspired shell, live Hyprland shortcut inspection, and a reversible Arch installer.
+Exact Arch Linux + Hyprland desktop preservation repository maintained by [murugnn](https://github.com/murugnn).
 
-The Classic migration profile uses the existing session and its providers. Fresh installs use portable defaults with the audited window geometry and animation preset. Classic is a provisional profile name.
+## Default Classic Desktop (Captured Host Configuration)
+
+A fresh installation (`./install.sh`) deploys your actual physical Arch + Hyprland desktop configuration verbatim:
+
+- **Hyprland Lua configuration**: `config/classic/hypr/` (`hyprland.lua`, `lua/`, `configs/`, `UserConfigs/`, `animations/`, `Monitor_Profiles/`, `scripts/`, `UserScripts/`)
+- **Shell & Lock**: `config/classic/quickshell/` (`glyph-launcher`, `glyph-lock`, `overview`, `qs-hyprview`) with `config/classic/local-state-rice/` (`bar-mode=glyph`, `rosepine` theme, left bar layout)
+- **Fallback Bar / Notifications / Launcher**: `waybar` (`LEFT-Nothing-Glyph` / `Nothing-Glyph.css`), `swaync` (`nothing` theme), `rofi` (`nothing.rasi`), `wlogout` (`nothing` theme), `hyprlock`, `hypridle`
+- **Customization Menu (`SUPER + SHIFT + E`)**: retains the original `Kool_Quick_Settings.sh` menu
+- **Terminal, Prompt & App Styling**: `kitty`, `ghostty`, `zsh` (`.zshrc` / `.zprofile`), `fastfetch`, `cava`, `btop`, `swappy`, `Thunar`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `Kvantum`, `nwg-look`, `nwg-displays`, `systemd-user` overrides, bundled fonts (`assets/fonts/`), and GTK themes (`assets/themes/`)
 
 ## Installation
 
-From this repository on Arch, run the installer as your regular user.
+On a clean Arch Linux machine or Oracle VirtualBox VM:
 
 ```sh
+git clone https://github.com/murugnn/my-arch-config.git
+cd my-arch-config
 ./install.sh --dry-run
 ./install.sh
 ```
 
-The default mode detects the presence of an existing Hyprland configuration. Use `--fresh` or `--minimal` on a clean Arch installation, `--migrate` to require an existing installation, and `--yes` to approve the printed plan unattended. The installer uses Pacman to install missing dependencies and requests privilege through sudo for the package transaction. The package transaction performs a full Arch upgrade when dependencies are missing.
-
-Use `./install.sh --help` for all modes. `--with waybar swaync qt6ct` adds selected optional Arch packages. `--with wallust` offers wallpaper color generation. The AUR option uses an existing yay or paru installation and retains its review prompts.
-
-## Settings
-
-Use **Super+Shift+E** on a portable installation or the supported KoolDots configuration. Other configurations can open **cerelac-rice Settings** from the application menu. The original KoolDots settings menu is available under **Advanced** and as a fallback if the new application fails to start.
-
-- **Style** switches between Classic and Nothing on portable installs. Use **Custom** to mix providers. On a migrated desktop, select Classic for the bar and notifications to retain the installed services.
-- **Keybindings** reads the live compositor. The editor stores project shortcuts as configuration overlays and supports physical recording where the compositor grants shortcut inhibition. The source editors in the KoolDots adapter provide access to inherited Lua bindings.
-- **Themes** changes project colors per style. The launcher page previews the bundled JaKooLit Rofi themes. Select the Rofi launcher provider in a Custom preset to use its selected theme.
-- **Backups and recovery** supports settings undo and redo and JSON import and export. Applying imported preferences also applies any commands embedded in the shortcut definitions.
-
-## Update and recover
+Launch Hyprland from TTY after installation with:
 
 ```sh
-./update.sh
-./install.sh --repair
-./restore.sh
-./uninstall.sh
+start-cerelac-hyprland
 ```
 
-Run recovery as the installing user from any terminal, including a TTY. `restore.sh` rolls back an interrupted transaction when there is a journal. Otherwise it offers to restore the pre-install files, the same operation as uninstall. The original files and package inventory are in the installation manifest under `${XDG_STATE_HOME:-~/.local/state}/cerelac-rice/`. Configuration rollback retains preferences and installed packages. Preserve this private state directory for recovery.
+Or `Hyprland` / `start-hyprland`.
 
-## Verify preservation
+### Modes & Recovery
 
-Capture the live baseline from the session before migration, and capture it again after the first reload or login.
+- `./install.sh --fresh`: Full desktop deployment + packages + fonts + GTK/icon/cursor themes + Oh-My-Zsh
+- `./install.sh --migrate`: Safe loader hook without replacing your existing desktop files
+- `./install.sh --dry-run`: Print full installation plan without writing files
+- `./install.sh --repair` / `./update.sh` / `./restore.sh` / `./uninstall.sh`: Transactional repair, update, rollback, and removal
+
+Hardware-specific monitor rules (`eDP-1` -> detected output such as `Virtual-1`) and isolated VirtualBox cursor/software-rendering compatibility overrides (`UserConfigs/vm_overrides.lua`) are applied only when target hardware differs from the physical laptop.
+
+## Parity Verification
+
+Compare the packaged payload against the physical host:
 
 ```sh
-python3 -m backend.audit capture /tmp/cerelac-before.json
-python3 -m backend.audit capture /tmp/cerelac-after.json
-python3 -m backend.audit compare /tmp/cerelac-before.json /tmp/cerelac-after.json
+python3 -m backend.parity
+python3 -m unittest discover -s tests -v
 ```
 
-Capture files use private permissions and contain local paths, service state and hardware details. Keep them outside Git.
-
-See [architecture and audit findings](docs/architecture.md), [upstream credits](CREDITS.md), and [validation and release status](docs/verification.md).
+See [upstream credits](CREDITS.md) and [architecture notes](docs/architecture.md).
