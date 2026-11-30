@@ -6,7 +6,7 @@
 | --- | --- |
 | `install.sh`, `update.sh`, `restore.sh`, `uninstall.sh` | Entry points and minimal Python or graphical prerequisite bootstrap |
 | `installer/main.py`, `installer/ui.py` | System detection, conflict review, mode selection, transaction orchestration, and terminal UI |
-| `installer/gui.py` | GTK4 wizard. Review and installation run on background threads. The UI displays backend stages and subprocess output. |
+| `installer/gui.py` | GTK4 checklist, plan review and installation log. Review and installation run on background threads. |
 | `installer/payload.py` | Installation paths, portable links, optional wallpaper import, preserved overrides, staged Lua checks |
 | `installer/package_manager.py` | Arch package resolution, full package upgrade, unprivileged AUR build |
 | `backend/transaction.py`, `installer/recovery.py`, `installer/log.py` | Atomic file operations, interruption journal, named backups, and logs |
@@ -19,4 +19,4 @@ The installer identifies common KoolDots, HyDE and End-4 layouts. A legacy prima
 
 The main workflow expects standard Arch home paths for XDG configuration, data and state because the captured desktop scripts use those paths directly. Existing symlinks at a managed file path participate in backups. Ancestor symlinks that redirect deployment are rejected.
 
-The GTK package bootstrap can use terminal sudo or a graphical Polkit prompt. The wizard can also invoke sudo's own graphical askpass helper for package operations. Running either interface as root is unsupported.
+The GTK package bootstrap can use terminal sudo or a graphical Polkit prompt. The graphical installer can invoke sudo's askpass helper for package operations. Running either interface as root is unsupported.

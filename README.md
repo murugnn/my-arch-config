@@ -15,6 +15,8 @@ Use a regular user on an up-to-date Arch Linux system with internet access and a
 
 With no display, `./install.sh` opens the terminal installer. Both interfaces review the same package, file, and recovery plan. `--yes` skips interactive confirmation after plan construction. Migration still requires `--replace-existing` when conflicting files are listed.
 
+The graphical installer opens with a checklist based on JaKooLit’s Arch installer flow. Use the arrow keys to move through optional components, Space to toggle them, and Review to see the actual installation plan. [JaKooLit Arch installer](https://github.com/JaKooLit/Arch-Hyprland/blob/main/install.sh)
+
 Start Hyprland from a local TTY.
 
 ```bash
