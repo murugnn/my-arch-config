@@ -58,6 +58,8 @@ def release_files():
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts:
                 yield path, path.relative_to(ROOT)
+    for filename in ("LICENSE", "CREDITS.md"):
+        yield ROOT / filename, Path(filename)
     yield ROOT / "scripts/cerelac-rice", Path("bin/cerelac-rice")
 
 
@@ -118,7 +120,10 @@ def plan_files(env, mode, installed):
             cmd = hypr.lua_string(binary_command + " desktop " + action)
             repeat = "false" if action in {"mute", "mic"} else "true"
             source += f'hl.bind("{key}", hl.dsp.exec_cmd({cmd}), {{ description = "{action}", locked = true, repeating = {repeat} }})\n'
-        startup = "awww-daemon >/dev/null 2>&1 & hypridle >/dev/null 2>&1 & systemctl --user start hyprpolkitagent.service"
+        startup = (
+            "awww-daemon >/dev/null 2>&1 & hypridle >/dev/null 2>&1 & "
+            "systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service hyprpolkitagent.service"
+        )
         source += f'hl.on("hyprland.start", function() hl.exec_cmd({hypr.lua_string(startup)}) end)\n'
         changes[config] = image(hook(source, "lua").encode())
         for basename in ("hyprlock.conf", "hypridle.conf"):

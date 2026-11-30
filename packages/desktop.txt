@@ -9,4 +9,5 @@ pipewire-pulse
 playerctl
 rofi
 ttf-liberation
+upower
 wireplumber

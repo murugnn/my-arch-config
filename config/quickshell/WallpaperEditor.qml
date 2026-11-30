@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
     required property var settings
+    property var collectionFiles: []
 
     FileDialog {
         id: files
@@ -50,6 +51,32 @@ ColumnLayout {
                 root.settings.change("themes", selections);
             })
         }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        TextField { id: folder; Layout.fillWidth: true; placeholderText: "Wallpaper collection directory" }
+        Button {
+            text: "List images"
+            enabled: folder.text.trim().length > 0 && !root.settings.busy
+            onClicked: root.settings.invoke("wallpaper-collection", {path: folder.text}, data => root.collectionFiles = data)
+        }
+        Button {
+            text: "Random"
+            enabled: folder.text.trim().length > 0 && !root.settings.busy
+            onClicked: root.settings.invoke("wallpaper-random", {
+                path: folder.text, monitor: monitor.text, transition: transition.currentText
+            }, data => {
+                path.text = data.path;
+                root.settings.refresh();
+            })
+        }
+    }
+    ComboBox {
+        Layout.fillWidth: true
+        visible: count > 0
+        model: root.collectionFiles
+        displayText: "Choose an image from the collection"
+        onActivated: path.text = currentText
     }
     ComboBox {
         id: history

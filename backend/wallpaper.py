@@ -1,5 +1,6 @@
 """Apply wallpapers with the available daemon and maintain local history."""
 import json
+import random
 import shutil
 from pathlib import Path
 
@@ -37,6 +38,23 @@ def apply(value, monitor="", transition="fade"):
     return record
 
 
+def collection(value):
+    directory = Path(value).expanduser().resolve(strict=True)
+    if not directory.is_dir():
+        raise ValueError("Choose a wallpaper directory")
+    return sorted(str(path) for path in directory.iterdir()
+                  if path.is_file() and path.suffix.lower() in EXTENSIONS)[:1000]
+
+
+def random_wallpaper(directory, monitor="", transition="fade"):
+    candidates = collection(directory)
+    if not candidates:
+        raise ValueError("The collection contains no supported wallpaper files")
+    recent = next((entry["path"] for entry in history() if entry["monitor"] == monitor), None)
+    alternatives = [path for path in candidates if path != recent]
+    return apply(random.choice(alternatives or candidates), monitor, transition)
+
+
 def generate(path):
     image_path = Path(path).expanduser().resolve(strict=True)
     if not shutil.which("wallust"):
@@ -51,7 +69,7 @@ def generate(path):
         config = folder / "wallust.toml"
         output = folder / "generated.json"
         config.write_text(
-            'backend = "Full"\ncolor_space = "Lab"\npalette = "Dark"\n'
+            'backend = "fastresize"\ncolor_space = "lab"\npalette = "dark"\n'
             '[templates.palette]\n'
             f'template = {json.dumps(str(template))}\ntarget = {json.dumps(str(output))}\n'
         )

@@ -7,7 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from backend import audit, bindings, hypr, preferences, styles
+from backend import audit, bindings, hypr, preferences, rofi, styles, wallpaper
 from backend.common import project_config, read_json, state_home
 from backend.transaction import entries, image, rollback, snapshot, transact
 from installer import main as installer
@@ -167,6 +167,16 @@ class PreferencesTests(Paths):
         with self.assertRaisesRegex(RuntimeError, "another window"):
             preferences.commit(lambda _: old, expected=stale)
 
+    def test_animation_override_updates_both_formats(self):
+        old = preferences.read()
+        old["motion"] = {"windowsIn": {"speed": 3.2, "curve": "winIn", "style": "slide", "enabled": True}}
+        valid = preferences.validate(old)
+        self.assertIn(b'leaf = "windowsIn"', preferences.render(valid, "lua"))
+        self.assertIn(b"animation = windowsIn, 1, 3.2, winIn, slide", preferences.render(valid, "conf"))
+        old["motion"]["windowsIn"]["curve"] = 'invalid; config'
+        with self.assertRaisesRegex(ValueError, "curve"):
+            preferences.validate(old)
+
     def test_custom_style_keeps_settings_and_roundtrips(self):
         old = preferences.read()
         desired = {**old, "style": "custom", "reducedMotion": True}
@@ -277,10 +287,49 @@ class InstallerTests(Paths):
         self.assertFalse(self.path("config/hypr/hyprland.lua").exists())
         self.assertFalse(self.journal.exists())
 
+    def test_optional_aur_with_missing_helper_reports_before_deploying(self):
+        self.env["programs"]["yay"] = None
+        self.env["programs"]["paru"] = None
+        with self.assertRaisesRegex(RuntimeError, "yay or paru"):
+            self.run_install("--fresh", "--with", "wallust")
+        self.assertFalse(self.path("config/hypr/hyprland.lua").exists())
+
+    def test_repair_replaces_only_a_damaged_application_file(self):
+        self.run_install("--fresh")
+        application = self.path("data/cerelac-rice/backend/common.py")
+        expected = application.read_bytes()
+        application.write_text("damaged")
+        self.run_install("--repair")
+        self.assertEqual(application.read_bytes(), expected)
+
     def test_insufficient_disk(self):
         with patch.object(installer.shutil, "disk_usage", return_value=installer.shutil._ntuple_diskusage(1, 0, 1)):
             with self.assertRaisesRegex(RuntimeError, "64 MiB"):
                 self.run_install("--minimal")
+
+
+class ProviderTests(unittest.TestCase):
+    def test_quickshell_plain_text_for_an_empty_instance_list(self):
+        with patch.object(styles, "command") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, "No running instances.\n", "")
+            self.assertFalse(styles.instance(styles.DESKTOP))
+            run.return_value = subprocess.CompletedProcess([], 0, '[{"id":"test"}]', "")
+            self.assertTrue(styles.instance(styles.DESKTOP))
+
+
+class ThemeAndWallpaperTests(Paths):
+    def test_collection_ignores_non_images_without_following_subtrees(self):
+        self.path("walls/a.png", "fixture")
+        self.path("walls/a.txt", "fixture")
+        self.path("walls/sub/b.jpg", "fixture")
+        self.assertEqual(wallpaper.collection(self.path("walls")), [str(self.path("walls/a.png"))])
+
+    def test_rofi_adapts_only_the_upstream_palette_and_wallpaper_paths(self):
+        baseline = rofi.style("KooL_style-1")
+        self.assertIn("rofi-palette.rasi", baseline)
+        self.assertNotIn('url("~/.config/rofi/.current_wallpaper"', baseline)
+        with self.assertRaisesRegex(ValueError, "Unknown upstream"):
+            rofi.style("../bad")
 
 
 class AuditTests(unittest.TestCase):

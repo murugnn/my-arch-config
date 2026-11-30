@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from . import bindings, hypr, legacy, preferences, rofi, styles, wallpaper
@@ -142,6 +143,10 @@ def api(action, payload):
         return legacy.activate(payload["id"], payload.get("confirmed", False))
     if action == "wallpaper":
         return wallpaper.apply(payload["path"], payload.get("monitor", ""), payload.get("transition", "fade"))
+    if action == "wallpaper-collection":
+        return wallpaper.collection(payload["path"])
+    if action == "wallpaper-random":
+        return wallpaper.random_wallpaper(payload["path"], payload.get("monitor", ""), payload.get("transition", "fade"))
     if action == "wallpaper-palette":
         return wallpaper.generate(payload["path"])
     queries = {"displays": "monitors", "workspaces": "workspacerules", "devices": "devices", "animations": "animations"}
@@ -150,7 +155,8 @@ def api(action, payload):
     if action == "diagnostics":
         return {"configErrors": hypr.config_errors() if hypr.connected() else ["No Hyprland connection"],
                 "configuration": str(config_home() / "hypr"),
-                "state": str(state_home()), "profile": styles.profile()}
+                "state": str(state_home()), "profile": styles.profile(),
+                "lastStartup": read_json(state_home() / "last-start.json")}
     if action == "desktop":
         return apply_action(payload["action"], payload)
     if action == "open":
@@ -171,7 +177,12 @@ def main():
             with locked(state_home()):
                 prefs = preferences.read()
                 write_json(preferences.runtime_path(), preferences.runtime_state(prefs))
-                styles.reconcile(prefs)
+                try:
+                    styles.reconcile(prefs)
+                except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                    write_json(state_home() / "last-start.json", {"time": time.time(), "error": str(error)})
+                    raise
+                write_json(state_home() / "last-start.json", {"time": time.time(), "style": prefs["style"]})
         elif args.operation == "recover":
             with locked(state_home()):
                 restored = rollback(state_home() / "install-journal.json")

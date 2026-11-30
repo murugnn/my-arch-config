@@ -1,10 +1,12 @@
 """Provider declarations and activation for project and recognized legacy instances."""
+import json
+import os
 import shutil
 import subprocess
 import time
 
 from . import hypr
-from .common import ROOT, command, config_home, project_config, read_json
+from .common import ROOT, command, config_home, project_config, read_json, state_home
 
 SETTINGS = ROOT / "config/quickshell/SettingsShell.qml"
 DESKTOP = ROOT / "config/quickshell/DesktopShell.qml"
@@ -35,11 +37,15 @@ def composition(prefs):
 
 
 def ipc(path, target, operation, *args):
-    return command("qs", "ipc", "-p", path, "call", target, operation, *args, check=False, timeout=3)
+    return command("qs", "ipc", "-p", path, "call", target, operation, *args, check=False, timeout=14)
 
 
 def instance(path):
-    return command("qs", "ipc", "-p", path, "show", check=False, timeout=3).returncode == 0
+    listing = command("qs", "list", "--json", "--path", path, check=False, timeout=8)
+    output = listing.stdout.strip()
+    if listing.returncode or not output or output.startswith("No running instances"):
+        return False
+    return bool(json.loads(output))
 
 
 def stop(path):
@@ -54,13 +60,31 @@ def stop(path):
 
 
 def start(path):
-    if not instance(path):
-        command("qs", "-n", "-d", "-p", path, timeout=7)
-    for _ in range(30):
+    if instance(path):
+        return
+    state = state_home()
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log_path = state / f"{path.stem}.log"
+    with open(log_path, "wb", opener=private_log) as log:
+        process = subprocess.Popen(
+            ["qs", "--no-duplicate", "--path", path], start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+        )
+    deadline = time.monotonic() + 22
+    while time.monotonic() < deadline:
         if instance(path):
             return
-        time.sleep(0.1)
-    raise RuntimeError(f"The shell instance did not start: {path.name}")
+        if process.poll() is not None:
+            break
+        time.sleep(0.2)
+    if process.poll() is None:
+        process.terminate()
+        process.wait(timeout=5)
+    raise RuntimeError(f"The {path.stem} shell did not start. See {log_path}")
+
+
+def private_log(filename, flags):
+    return os.open(filename, flags | os.O_NOFOLLOW, 0o600)
 
 
 def settings_window():
@@ -115,7 +139,7 @@ def reconcile(prefs):
     start(DESKTOP)
     try:
         if desired.get("notifications"):
-            for _ in range(30):
+            for _ in range(60):
                 if notification_owner():
                     break
                 time.sleep(0.1)

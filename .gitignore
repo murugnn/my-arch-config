@@ -6,3 +6,4 @@ audit-output/
 backups/
 
 .vm/
+.recovery/

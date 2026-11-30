@@ -13,7 +13,7 @@ import Quickshell.Services.UPower
 ShellRoot {
     id: root
     readonly property string configHome: {
-        const xdg = Quickshell.env("XDG_CONFIG_HOME");
+        const xdg = Quickshell.env("XDG_CONFIG_HOME") ?? "";
         return xdg.startsWith("/") ? xdg : Quickshell.env("HOME") + "/.config";
     }
     property var prefs: ({})
@@ -47,12 +47,14 @@ ShellRoot {
     function quick(): bool {
         if (!components.control && !components.notifications)
             return false;
+        apps.visible = false;
         control.showAt(focusScreen());
         return true;
     }
     function launcher(): bool {
         if (!components.launcher)
             return false;
+        control.visible = false;
         if (components.launcher === "rofi")
             tool("desktop", "rofi");
         else

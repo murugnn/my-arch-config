@@ -404,6 +404,13 @@ FloatingWindow {
                 }
             }
 
+            Loader {
+                active: root.page === "Animations"
+                visible: active
+                Layout.fillWidth: true
+                sourceComponent: AnimationEditor { settings: root }
+            }
+
             Switch {
                 visible: root.page === "Animations"
                 text: "Reduce shell motion"
