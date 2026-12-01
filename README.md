@@ -10,26 +10,26 @@ Use a regular user on an up-to-date Arch Linux system with internet access and a
 ./install.sh                    # Open the terminal checklist
 ./install.sh --gui              # Open the GTK4 checklist from a graphical session
 ./install.sh --fresh --dry-run  # Preview a fresh install
-./install.sh --fresh
+./install.sh --fresh            # Install the full workstation and reboot when ready
 ```
 
 The installer uses Whiptail in the current terminal, as JaKooLit’s Arch installer does. Use the arrow keys to move, Space to toggle options, and Tab to reach OK or Cancel. After the checklist, review the package, file, and backup plan and confirm before applying it. `--yes` uses the supplied flags and approves the plan without prompting. Conflicting files still need explicit approval through the prompt or `--replace-existing`. [JaKooLit Arch installer](https://github.com/JaKooLit/Arch-Hyprland/blob/main/install.sh)
 
 The GTK4 checklist uses the same package plan, configuration validation, backups, and recovery as Whiptail. Use `--tui` from a terminal. Named backup and recovery commands are available from the terminal.
 
-Start Hyprland from a local TTY.
+Fresh installs and migrations include the workstation apps and set up the Nothing SDDM login with Hyprland selected and Zsh as the login shell. After the reviewed installation succeeds, the system reboots to the login screen. Sign in with your existing Arch user.
+
+Use `--desktop-only` to skip the additional workstation packages, `--no-reboot` to finish without rebooting, or `--no-login` to keep the target machine’s existing login setup. The TTY launcher is also available.
 
 ```bash
 ~/.local/bin/start-cerelac-hyprland
 ```
 
-The helper uses Arch's `start-hyprland`. If you choose SDDM, apply the bundled Nothing login appearance with `./scripts/glyph-login sddm`. Enable the login manager separately and select Hyprland on its login screen. The installer retains the machine's graphics drivers and network configuration.
-
-To use the captured prompt as your login shell, select Zsh with `chsh -s /usr/bin/zsh` before your next login.
+The helper uses Arch's `start-hyprland`. The installer keeps the target machine’s bootloader and network profiles.
 
 - `Super+Shift+E` opens the original KoolDots customization menu, including `Visual Search Settings`.
 - `Super+Shift+K` lists shortcuts from the Lua-generated binding cache.
-- The running cat opens the searchable shortcut card. The saved Waybar fallback has a cat button in its left panel.
+- The running cat and `Super+H` open the same searchable shortcut card. The saved Waybar fallback has a cat button in its left panel.
 - `Super+V` opens Clipboard. `Super+Alt+E` opens Charms for emoji, kaomoji, and symbols.
 - `Super+Shift+X` launches **Visual Search** (`~/.local/bin/cerelac-circle-to-search`).
 
@@ -46,7 +46,7 @@ The desktop and lock screen start with blank wallpaper backgrounds. Place images
 
 ```bash
 ./install.sh --fresh --wallpaper ~/Pictures/wallpapers/desktop.png --lock-wallpaper ~/Pictures/wallpapers/lock.png
-./install.sh --fresh --with sddm
+./install.sh --fresh --desktop-only --no-reboot
 ```
 
 See [dependency and hardware notes](docs/dependencies.md) for required Arch and AUR packages, optional components, and system services.
@@ -55,7 +55,7 @@ See [dependency and hardware notes](docs/dependencies.md) for required Arch and 
 
 ```bash
 ./install.sh --migrate --dry-run
-./install.sh --migrate --replace-existing
+./install.sh --migrate --replace-existing --no-preserve
 ./update.sh
 ./install.sh --repair
 ./install.sh --backup
@@ -65,7 +65,7 @@ See [dependency and hardware notes](docs/dependencies.md) for required Arch and 
 ./uninstall.sh
 ```
 
-Migration reviews collisions and backs up affected files individually. Compatible KoolDots monitor, input, shortcut, and other personal overrides are preserved by default. Use `--no-preserve` when you want the captured defaults on a migration. For other Hyprland configurations, review the backup and transfer hardware or personal settings to the KoolDots Lua modules after installation. Updates retire previously managed theme files when the old collection is unused. Local edits and selected alternatives keep their collection, and unmanaged files remain outside the update plan.
+Migration reviews collisions and backs up affected files individually. Compatible KoolDots monitor, input, shortcut, and other personal overrides are preserved by default. The command above uses the captured defaults for an exact desktop migration. The portable capture includes application packages and desktop settings. Bring private wallpapers, app profiles, credentials, and documents from your own backup.
 
 Backups, the manifest, transaction journal, and `installation.log` live under `~/.local/state/cerelac-rice`. `./restore.sh` recovers an interrupted transaction first, then uses the previous successful operation's checkpoint when there is no pending journal. `--restore-backup` applies a checkpoint by ID. Uninstall restores original managed files and removes files introduced by the installer. All recovery commands operate on managed files and leave system packages at their current versions.
 

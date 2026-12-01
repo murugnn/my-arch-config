@@ -316,7 +316,7 @@ class RepoAndInstallerIntegrationTests(unittest.TestCase):
             stack.enter_context(patch("installer.main.os.geteuid", return_value=os.getuid() or 1000))
 
             def execute(mode):
-                args = main.parser().parse_args([mode, "--yes", "--tui"])
+                args = main.parser().parse_args([mode, "--yes", "--tui", "--no-login", "--no-reboot"])
                 plan = main.make_plan(args, env, read_json(manifest), manifest, journal)
                 main.execute(args, env, manifest, journal, reviewed=main.fingerprint(plan), log=lambda _: None)
 

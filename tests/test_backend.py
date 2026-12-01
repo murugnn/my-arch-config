@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from backend.common import read_json, state_home, write_json
 from backend.transaction import entries, image, snapshot, transact
-from installer import gui, login, main, package_manager, payload, recovery, ui
+from installer import gui, login, main, package_manager, payload, recovery, system_setup, ui
 
 
 class InstallerTests(unittest.TestCase):
@@ -30,6 +30,8 @@ class InstallerTests(unittest.TestCase):
         }
         self.context.enter_context(patch("installer.main.package_inventory", return_value=["installed 1"]))
         self.context.enter_context(patch("installer.main.package_manager.apply"))
+        self.login = self.context.enter_context(patch("installer.main.system_setup.configure_login"))
+        self.reboot = self.context.enter_context(patch("installer.main.system_setup.reboot"))
         self.validation = self.context.enter_context(patch("installer.main.payload.verify_config"))
         self.context.enter_context(patch("installer.main.os.geteuid", return_value=os.getuid() or 1000))
 
@@ -54,7 +56,12 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.hypr.exists())
         self.assertIn("hyprland", fresh["packages"]["missing"])
         self.assertIn("wallust", fresh["packages"]["aur"])
+        self.assertTrue(fresh["setupLogin"])
+        self.assertTrue(fresh["reboot"])
+        self.assertIn("sddm", fresh["packages"]["missing"])
         self.execute(self.args("--fresh"))
+        self.reboot.assert_called_once()
+        self.assertTrue(self.login.call_args.args[0]["setupLogin"])
         self.env["existing"] = True
         self.assertEqual(self.plan(self.args())["mode"], "update")
         monitor = self.hypr / "UserConfigs/monitors.lua"
@@ -68,6 +75,7 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.journal.exists())
         previous = read_json(self.manifest)["lastBackup"]
         self.execute(self.args("--update"))
+        self.reboot.assert_called_once()
         self.assertTrue(all(row["before"] == row["after"] for row in self.plan(self.args("--update"))["records"]))
         self.execute(self.args("--restore"))
         self.assertEqual(read_json(self.manifest)["lastBackup"], previous)
@@ -135,6 +143,9 @@ class InstallerTests(unittest.TestCase):
         photo = self.home / "mine.png"
         photo.write_bytes(b"local wallpaper")
         self.execute(self.args("--fresh", "--wallpaper", str(photo), "--lock-wallpaper", str(photo)))
+        imported = payload.wallpaper_target(str(photo))
+        self.assertEqual(read_json(self.home / ".local/state/rice/glyph.json")["wall"], str(imported))
+        self.assertEqual(imported.read_bytes(), photo.read_bytes())
         for basename in (".wallpaper_current", ".hyprlock_current"):
             path = self.hypr / "wallpaper_effects" / basename
             self.assertEqual(path.read_bytes(), photo.read_bytes())
@@ -208,11 +219,11 @@ class InstallerTests(unittest.TestCase):
         with patch("installer.main.environment", return_value=self.env), \
                 patch("installer.main.system_summary", return_value=["Test system"]), \
                 patch("installer.ui.interactive", return_value=True), \
-                patch("installer.ui.dialog", side_effect=["sddm", "", ""]) as dialog, \
+                patch("installer.ui.dialog", side_effect=["workstation\nlogin\nreboot", "", ""]) as dialog, \
                 patch("installer.main.execute") as execute:
             main.run(args)
         self.assertEqual(args.mode, "fresh")
-        self.assertEqual(args.optional, ["sddm"])
+        self.assertFalse(args.desktop_only or args.no_login or args.no_reboot)
         self.assertEqual([call.args[0] for call in dialog.call_args_list],
                          ["Select installation options", "Installation plan", "Confirm operation"])
         self.assertEqual(execute.call_args.kwargs["reviewed"], main.fingerprint(self.plan(args)))
@@ -293,7 +304,7 @@ class PackageTests(unittest.TestCase):
         with patch("installer.package_manager.pending_power_services", return_value=["tlp-pd.service"]), \
                 patch("installer.package_manager.run_process") as run, \
                 patch("installer.package_manager.os.geteuid", return_value=1000):
-            flags = main.parser().parse_args(["--skip-aur"])
+            flags = main.parser().parse_args(["--skip-aur", "--desktop-only"])
             installed = set(package_manager.names("required.txt") + package_manager.names("desktop.txt"))
             plan = package_manager.plan(flags, {"programs": {"yay": None, "paru": None}}, installed)
             self.assertFalse(plan["missing"])
@@ -313,6 +324,42 @@ class PackageTests(unittest.TestCase):
         args = main.parser().parse_args(["--skip-aur", "--with", "sddm"])
         plan = package_manager.plan(args, {"programs": {"yay": None, "paru": None}}, set())
         self.assertIn("qt6-virtualkeyboard", plan["missing"])
+
+    def test_workstation_groups_and_multilib(self):
+        env = {"programs": {"yay": None, "paru": None}, "repos": ["core", "extra"], "gpu": ["AMD"]}
+        plan = package_manager.plan(main.parser().parse_args([]), env, {"linux-lts"})
+        self.assertIn("godot", plan["missing"])
+        self.assertIn("virtualbox", plan["missing"])
+        self.assertIn("linux-lts-headers", plan["missing"])
+        self.assertIn("lib32-vulkan-radeon", plan["missing"])
+        self.assertIn("visual-studio-code-bin", plan["aur"])
+        self.assertTrue(plan["enableMultilib"])
+        self.assertNotIn("ayugram-desktop-bin", plan["aur"])
+        minimal = package_manager.plan(main.parser().parse_args(["--desktop-only", "--skip-aur"]), env, set())
+        self.assertNotIn("godot", minimal["missing"])
+        self.assertFalse(minimal["enableMultilib"])
+
+    def test_review_identifies_only_conflicting_power_profile_packages(self):
+        env = {"programs": {"yay": None, "paru": None}}
+        flags = main.parser().parse_args(["--desktop-only", "--skip-aur"])
+        plan = package_manager.plan(flags, env, {"power-profiles-daemon", "networkmanager"})
+        self.assertEqual(plan["removePowerConflicts"], ["power-profiles-daemon"])
+        with patch("installer.package_manager.run_process") as run, \
+                patch("installer.package_manager.os.geteuid", return_value=1000), \
+                patch("installer.package_manager.inventory", return_value=[f"{name} 1" for name in plan["missing"]]):
+            package_manager.apply(plan, yes=True, emit=lambda _: None, log=None)
+        self.assertEqual(run.call_args_list[1].args[0],
+                         ["sudo", "pacman", "-R", "--noconfirm", "power-profiles-daemon"])
+
+    def test_multilib_configuration_uses_the_arch_mirror_list(self):
+        text = "[options]\nColor\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n"
+        self.assertEqual(system_setup.multilib_config(text), text.replace("#", ""))
+
+    def test_seed_hyprland_preserves_other_sddm_state(self):
+        state = "[Last]\nUser=guest\nSession=old.desktop\n\n[General]\nRemember=true\n"
+        session = "/usr/share/wayland-sessions/hyprland.desktop"
+        updated = login.set_ini(state, "Last", "Session", session)
+        self.assertEqual(updated, state.replace("old.desktop", session))
 
 
 @unittest.skipUnless(shutil.which("Hyprland") and shutil.which("luac"), "Hyprland and Lua are required")

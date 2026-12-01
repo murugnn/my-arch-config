@@ -16,11 +16,15 @@ The files in `packages/` are the installer's package inputs. The official transa
 | Themes, icons, fonts and cursor | Bundled Flat Remix GTK, Kvantum, and open fonts. AUR `flat-remix`, `bibata-cursor-theme-bin`, `ttf-victor-mono`. |
 | Installer front end and build | `python`, `libnewt` for Whiptail, `gtk4` and `python-gobject` for the graphical checklist, `base-devel` and `git` for AUR |
 
-The Arch base system supplies the shell, GNU tools, D-Bus and systemd. The installation deploys the captured per-user PipeWire and WirePlumber links and includes Hyprland's polkit agent configuration. On a running systemd host, the review shows any TLP services that will be enabled and started. NetworkManager, Bluetooth, and the display manager follow the target machine's system configuration. Clash Verge Rev needs a local profile.
+The Arch base system supplies the shell, GNU tools, D-Bus and systemd. The installation deploys the captured per-user PipeWire and WirePlumber links and includes Hyprland's polkit agent configuration. On a running systemd host, the review shows any TLP services that will be enabled and started. Fresh installs and migrations set up SDDM and enable NetworkManager for the next boot. Clash Verge Rev needs a local profile.
 
-Use `--with sddm` to install the login manager. `--gui` installs the GTK prerequisites when needed. Use `--skip-aur` to omit the required AUR packages from a test install. Wallpaper palette updates, Wlogout, Zen, Clash Verge Rev, and AUR themes and fonts then depend on local availability.
+`packages/workstation.txt` and `packages/workstation-aur.txt` list the extra Arch and AUR applications captured from the laptop. They include browsers, developer tools, media and recording apps, and gaming and virtualization software. The installer enables multilib when needed, selects the Radeon packages in `packages/workstation-amd.txt` on AMD graphics, and installs headers for supported kernels already present. `packages/workstation-boot.txt` records the source machine’s base, boot and firmware packages for reference. Provision those for the target hardware before running the desktop installer.
+
+`--gui` installs the GTK prerequisites when needed. `--desktop-only` skips the additional workstation packages, and `--skip-aur` omits the selected defaults from AUR. Wallpaper palette updates, Wlogout, Zen, Clash Verge Rev, and AUR themes and fonts then depend on local availability.
 
 The captured Zsh greeting invokes `pokemon-colorscripts-git`. The installer includes it with the required AUR packages.
+
+TLP replaces `power-profiles-daemon` or `tuned-ppd` when a target has one of those competing providers. The migration review lists the replacement, and Pacman checks that the existing provider can be removed before changing it.
 
 The `waybar-weather` AUR package sets the `CAP_NET_ADMIN` file capability through its install hook. The installer lists this when reviewing a pending installation of that package.
 

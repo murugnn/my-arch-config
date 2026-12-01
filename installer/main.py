@@ -14,7 +14,7 @@ from backend.common import (
     NAME, command, config_home, data_home, locked, read_json, state_home, xdg,
 )
 from backend.transaction import entries, image, rollback, snapshot, transact
-from installer import log as install_log, package_manager, payload, recovery, ui
+from installer import log as install_log, package_manager, payload, recovery, system_setup, ui
 
 names = package_manager.names
 package_inventory = package_manager.inventory
@@ -81,6 +81,7 @@ def environment():
     programs = {program: shutil.which(program) for program in (
         "pacman", "sudo", "yay", "paru", "Hyprland", "start-hyprland", "qs", "waybar", "swaync",
         "rofi", "awww", "swww", "wallust", "wpctl", "nmcli", "lspci", "systemctl", "git", "fc-cache",
+        "pacman-conf",
     )}
     gpu = []
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
@@ -114,6 +115,8 @@ def environment():
         "displayManager": Path("/etc/systemd/system/display-manager.service").resolve().stem
             if Path("/etc/systemd/system/display-manager.service").is_symlink() else None,
         "packageLock": Path("/var/lib/pacman/db.lck").exists(),
+        "repos": command("pacman-conf", "--repo-list", timeout=5).stdout.split()
+            if programs["pacman-conf"] else [],
     }
 
 
@@ -133,9 +136,12 @@ def parser():
     args.add_argument("--replace-existing", action="store_true", help="allow backed-up migration of conflicting files")
     args.add_argument("--no-preserve", action="store_true", help="use captured defaults for compatible unowned settings")
     args.add_argument("--skip-aur", action="store_true", help="omit AUR packages and report the resulting feature limitations")
+    args.add_argument("--desktop-only", action="store_true", help="skip additional workstation applications")
+    args.add_argument("--no-login", action="store_true", help="keep the existing login manager and shell")
+    args.add_argument("--no-reboot", action="store_true", help="keep the system running after installing")
     args.add_argument("--wallpaper", metavar="LOCAL_FILE")
     args.add_argument("--lock-wallpaper", metavar="LOCAL_FILE")
-    choices = names("optional.txt") + names("aur.txt") + names("aur-optional.txt")
+    choices = names("optional.txt") + names("aur.txt") + names("aur-optional.txt") + names("workstation-aur.txt")
     args.add_argument("--with", dest="optional", nargs="+", choices=choices, default=[], metavar="PACKAGE")
     return args
 
@@ -212,6 +218,13 @@ def build_plan(args, env, installed):
     changes.update(payload.pruned_managed_files(changes, managed))
     permitted(changes)
     payload.verify_links({p: v for p, v in changes.items() if str(p) not in managed or v != managed[str(p)]["original"]})
+    glyph_state = xdg("XDG_STATE_HOME", ".local/state") / "rice/glyph.json"
+    imports = set()
+    if args.wallpaper:
+        imported = payload.wallpaper_target(args.wallpaper)
+        imports.update((glyph_state, imported, config_home() / "hypr/wallpaper_effects/.wallpaper_current"))
+    if args.lock_wallpaper:
+        imports.add(config_home() / "hypr/wallpaper_effects/.hyprlock_current")
     for path, desired in changes.items():
         prior = managed.get(str(path))
         try:
@@ -226,8 +239,9 @@ def build_plan(args, env, installed):
             if adapted != before:
                 desired = adapted
                 retired_binding = True
-        imported_wallpaper = path.name in {".wallpaper_current", ".hyprlock_current"} and (
-            args.wallpaper or args.lock_wallpaper)
+        imported_wallpaper = path in imports
+        if path == glyph_state and args.wallpaper and before and not args.no_preserve:
+            desired = payload.wallpaper_state(before, imported)
         if before is not None and not prior and custom and not args.no_preserve and not (
                 imported_wallpaper or retired_binding):
             kept.append(str(path))
@@ -250,18 +264,24 @@ def build_plan(args, env, installed):
     if collisions and not args.replace_existing:
         blockers.append("Existing files would change. Review the list and select Replace existing files to allow the backed-up operation.")
     inventory = package_inventory()
-    packages = package_manager.plan(args, env, {line.split()[0] for line in inventory})
-    if (packages["missing"] or packages["aur"]) and (env["packageLock"] or not env["programs"]["sudo"]):
+    first_install = mode in ("fresh", "migrate")
+    boot = {"setupLogin": first_install and not args.no_login, "reboot": first_install and not args.no_reboot,
+            "displayManager": env.get("displayManager")}
+    packages = package_manager.plan(args, {**env, **boot}, {line.split()[0] for line in inventory})
+    package_changes = packages["missing"] or packages["aur"] or packages.get("removePowerConflicts")
+    if package_changes and (env["packageLock"] or not env["programs"]["sudo"]):
         blockers.append("Package installation needs sudo and an unlocked pacman database.")
     if packages.get("enableServices") and not env["programs"]["sudo"]:
         blockers.append("Enabling TLP power profiles needs sudo.")
+    if (boot["setupLogin"] or boot["reboot"]) and not env["programs"]["sudo"]:
+        blockers.append("Setting up the login session and rebooting needs sudo.")
     service_paths = [r["path"] for r in records if "/systemd/user/" in r["path"] and r["before"] != r["after"]]
     backup_bytes = sum(len(r["before"].get("data", "")) * 3 // 4 for r in records if r["before"])
     data_bytes = sum(len(r["after"].get("data", "")) * 3 // 4 for r in records if r["after"])
     return {"mode": mode, "records": records, "inventory": inventory, "packages": packages, "kept": kept,
             "collisions": collisions, "blockers": blockers, "services": service_paths,
             "backupBytes": backup_bytes, "dataBytes": data_bytes, "preservedLua": preserved_lua,
-            "startup": migration_startup(previous_entry) if mode == "migrate" else []}
+            "startup": migration_startup(previous_entry) if mode == "migrate" else [], **boot}
 
 
 def pending_journal(journal):
@@ -349,8 +369,18 @@ def describe(plan, manifest, journal):
         "AUR packages to install: " + (", ".join(package.get("aur", [])) or "none"),
         "TLP services to enable and start: " + (", ".join(package.get("enableServices", [])) or "none"),
     ]
+    if package.get("removePowerConflicts"):
+        lines.append("Power-profile packages to replace with TLP: " + ", ".join(package["removePowerConflicts"]))
     if package.get("aur") and not package.get("helper"):
         lines.append("AUR helper bootstrap: yay-bin")
+    if package.get("enableMultilib"):
+        lines.append("Enable the Arch multilib repository for 32-bit packages.")
+    if plan.get("setupLogin"):
+        lines.append("Set up the Nothing SDDM login, select Hyprland and use Zsh for the installing user.")
+        if plan["displayManager"] and plan["displayManager"] != "sddm":
+            lines.append(f"Switch the enabled display manager from {plan['displayManager']} to SDDM.")
+    if plan.get("reboot"):
+        lines.append("Reboot after the installation and login setup succeed.")
     if package.get("missing") or package.get("aur"):
         lines.append("Permissions: sudo for a full Arch package transaction. AUR builds use the regular account.")
     if "waybar-weather" in package.get("aur", []):
@@ -368,6 +398,7 @@ def describe(plan, manifest, journal):
 
 def execute(args, env, manifest, journal, *, reviewed=None, askpass=None, log=print):
     state = manifest.parent
+    output = log
     if args.dry_run:
         return make_plan(args, env, read_json(manifest), manifest, journal)
     if os.geteuid() == 0:
@@ -425,6 +456,7 @@ def execute(args, env, manifest, journal, *, reviewed=None, askpass=None, log=pr
                 if snapshot(path) != value:
                     raise RuntimeError(f"Deployment verification failed for {path}")
             log("Deployed files match the planned contents, permissions and link targets.")
+            system_setup.configure_login(plan, askpass=askpass, log=log)
 
         manifest_after = image((json.dumps(record) + "\n").encode())
         # The final journal row participates in rollback. Commit it after the
@@ -434,11 +466,15 @@ def execute(args, env, manifest, journal, *, reviewed=None, askpass=None, log=pr
         if args.skip_aur:
             log("AUR installation was skipped. Wallust, Wlogout and the listed AUR assets depend on local availability.")
         log("Installation complete.")
-        log("Start from a local TTY with ~/.local/bin/start-cerelac-hyprland")
+        if not plan["setupLogin"]:
+            log("Start from a local TTY with ~/.local/bin/start-cerelac-hyprland")
         log("Original customization menu: Super+Shift+E")
         log("TTY recovery: ./restore.sh")
         log(f"Installation log: {state / 'installation.log'}")
-        return plan
+    if plan["reboot"]:
+        with install_log.progress(state, output) as reboot_log:
+            system_setup.reboot(askpass=askpass, log=reboot_log)
+    return plan
 
 
 def system_summary(env):
@@ -489,7 +525,7 @@ def run(args):
                 "Configuration paths", *(row["path"] for row in plan["records"]),
             ])
         else:
-            print("\n".join(summary))
+            print("\n".join(summary), flush=True)
 
     plan = make_plan(args, env, installed, manifest, journal)
     show_plan(plan)
@@ -511,7 +547,8 @@ def run(args):
             raise ui.Cancelled
     elif not args.yes:
         raise RuntimeError("Run in a terminal to review and confirm, or pass --yes.")
-    execute(args, env, manifest, journal, reviewed=fingerprint(plan))
+    execute(args, env, manifest, journal, reviewed=fingerprint(plan),
+            log=lambda line: print(line, flush=True))
 
 
 def main():

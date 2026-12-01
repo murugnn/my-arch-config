@@ -16,7 +16,6 @@ OPERATIONS = {
 }
 INSTALL_MODES = {"fresh", "migrate", "update", "repair"}
 COMPONENTS = {
-    "sddm": "SDDM login manager",
     "gtk4": "GTK 4 libraries",
 }
 
@@ -63,6 +62,10 @@ def choose_operation(options):
 def choose_components(args, mode):
     height, width = dimensions()
     rows = [(name, label, name in args.optional) for name, label in COMPONENTS.items()]
+    rows.append(("workstation", "Install additional workstation applications", not args.desktop_only))
+    if mode in ("fresh", "migrate"):
+        rows += [("login", "Configure the Nothing login and Hyprland session", not args.no_login),
+                 ("reboot", "Reboot after the installation succeeds", not args.no_reboot)]
     if mode != "fresh":
         rows.append(("preserve", "Preserve compatible settings", not args.no_preserve))
     rows.append(("skip-aur", "Skip required AUR packages", args.skip_aur))
@@ -78,6 +81,10 @@ def choose_components(args, mode):
     if mode != "fresh":
         args.no_preserve = "preserve" not in selected
     args.skip_aur = "skip-aur" in selected
+    args.desktop_only = "workstation" not in selected
+    if mode in ("fresh", "migrate"):
+        args.no_login = "login" not in selected
+        args.no_reboot = "reboot" not in selected
 
 
 def review(title, lines):

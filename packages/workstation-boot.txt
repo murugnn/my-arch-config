@@ -1,0 +1,13 @@
+base
+dosfstools
+efibootmgr
+grub
+linux
+linux-firmware
+linux-headers
+linux-lts
+linux-lts-headers
+lvm2
+mtools
+os-prober
+sof-firmware

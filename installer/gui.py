@@ -250,8 +250,14 @@ def run_installer(args, env, manifest, journal):
         preserve.set_tooltip_text("Keep compatible monitor, input, keyboard, shortcut and application settings.")
         skip = Gtk.CheckButton(label="Skip required AUR packages", active=args.skip_aur)
         skip.set_tooltip_text("Some themes, fonts, wallpaper tools and defaults depend on AUR packages.")
+        workstation = Gtk.CheckButton(label="Install additional workstation applications", active=not args.desktop_only)
+        login = Gtk.CheckButton(label="Configure the Nothing login and Hyprland session", active=not args.no_login)
+        reboot = Gtk.CheckButton(label="Reboot after the installation succeeds", active=not args.no_reboot)
         settings_box.append(preserve)
         settings_box.append(skip)
+        settings_box.append(workstation)
+        settings_box.append(login)
+        settings_box.append(reboot)
         wall = Gtk.Entry(placeholder_text="Leave blank to keep the default", text=args.wallpaper or "")
         lock = Gtk.Entry(placeholder_text="Leave blank to keep the default", text=args.lock_wallpaper or "")
         settings_box.append(label("Desktop wallpaper path"))
@@ -275,6 +281,8 @@ def run_installer(args, env, manifest, journal):
         def refresh_mode(*_):
             selected = list(MODES)[mode.get_selected()]
             components.set_visible(selected in INSTALL_MODES)
+            login.set_visible(selected in ("fresh", "migrate"))
+            reboot.set_visible(selected in ("fresh", "migrate"))
 
         mode.connect("notify::selected", refresh_mode)
         refresh_mode()
@@ -304,6 +312,9 @@ def run_installer(args, env, manifest, journal):
             prep.optional.extend(key for key, item in flags.items() if item.get_active())
             prep.no_preserve = not preserve.get_active()
             prep.skip_aur = skip.get_active()
+            prep.desktop_only = not workstation.get_active()
+            prep.no_login = not login.get_active()
+            prep.no_reboot = not reboot.get_active()
             prep.replace_existing = replace.get_active()
             prep.wallpaper = wall.get_text().strip() or None
             prep.lock_wallpaper = lock.get_text().strip() or None

@@ -47,11 +47,62 @@ def lock_view(text):
 def approved(path, root):
     relative = path.relative_to(root).as_posix()
     return (
-        relative in ("etc/greetd/config.toml", "etc/sddm.conf.d/90-cerelac-glyph.conf",
+        relative in ("etc/greetd/config.toml", "etc/sddm.conf", "etc/sddm.conf.d/90-cerelac-glyph.conf",
+                     "var/lib/sddm/state.conf",
                      "var/lib/cerelac-rice/login/installation.json")
         or relative.startswith(("usr/share/cerelac-greeter/", "usr/share/sddm/themes/cerelac-glyph/",
                                 "usr/share/fonts/cerelac-glyph/"))
     ) and path.parent.resolve() == path.parent
+
+
+def set_ini(text, section, key, value):
+    lines = text.splitlines(keepends=True)
+    active = False
+    found = False
+    for index, line in enumerate(lines):
+        label = re.fullmatch(r"\s*\[([^]]+)\]\s*", line)
+        if label:
+            if active:
+                lines.insert(index, f"{key}={value}\n")
+                return "".join(lines)
+            active = label[1] == section
+            found |= active
+        elif active and re.match(rf"^\s*{re.escape(key)}\s*=", line):
+            lines[index] = f"{key}={value}\n"
+            return "".join(lines)
+    result = text if not text or text.endswith("\n") else text + "\n"
+    if not found:
+        result += f"\n[{section}]\n" if text else f"[{section}]\n"
+    return result + f"{key}={value}\n"
+
+
+def sddm_session_files(root):
+    account = pwd.getpwnam("sddm")
+    folder = root / "var/lib/sddm"
+    state = folder / "state.conf"
+    if not approved(state, root):
+        raise RuntimeError("The SDDM state path crosses a symlink.")
+    if not folder.exists():
+        folder.mkdir(mode=0o700)
+        os.chown(folder, account.pw_uid, account.pw_gid)
+    changes = {}
+    for path, owner, section, key, value in (
+        (state, [account.pw_uid, account.pw_gid], "Last", "Session",
+         "/usr/share/wayland-sessions/hyprland.desktop"),
+        (root / "etc/sddm.conf", [0, 0], "Theme", "Current", "cerelac-glyph"),
+    ):
+        if not approved(path, root):
+            raise RuntimeError(f"Unsafe SDDM path: {path}")
+        before = snapshot(path)
+        if before is None and path != state:
+            continue
+        if before and "data" not in before:
+            raise RuntimeError(f"Expected a regular SDDM file at {path}")
+        text = path.read_text() if before else ""
+        changes[path] = image(set_ini(text, section, key, value).encode(),
+                              before["mode"] if before else 0o600,
+                              before["owner"] if before else owner)
+    return changes
 
 
 def files(mode, root, greetd_user="greeter"):
@@ -66,7 +117,8 @@ def files(mode, root, greetd_user="greeter"):
             changes[theme / part] = source(THEMES / mode / part)
         changes[theme / "fonts"] = {"link": os.path.relpath(fonts, theme),
                                     "owner": [os.geteuid(), os.getegid()]}
-        changes[root / "etc/sddm.conf.d/90-cerelac-glyph.conf"] = image(b"[Theme]\nCurrent=cerelac-glyph\n", 0o644)
+        changes[root / "etc/sddm.conf.d/90-cerelac-glyph.conf"] = image(
+            b"[General]\nInputMethod=qtvirtualkeyboard\n\n[Theme]\nCurrent=cerelac-glyph\n", 0o644)
         return changes
 
     share = root / "usr/share/cerelac-greeter"
@@ -111,7 +163,7 @@ def greetd_account(root):
     return account
 
 
-def configure(mode, root=Path("/")):
+def configure(mode, root=Path("/"), *, select_hyprland=False):
     state = root / "var/lib/cerelac-rice/login"
     manifest = state / "installation.json"
     journal = state / "journal.json"
@@ -147,11 +199,15 @@ def configure(mode, root=Path("/")):
                 raise RuntimeError(f"The greeter account does not own {home}.")
         elif mode == "sddm":
             changes = files(mode, root)
+            if select_hyprland:
+                changes.update(sddm_session_files(root))
 
         managed = {}
         for path, after in changes.items():
             if not approved(path, root):
                 raise RuntimeError(f"Unsafe login destination {path}.")
+            if path == root / "var/lib/sddm/state.conf":
+                continue
             original = previous[str(path)]["original"] if str(path) in previous else snapshot(path)
             managed[str(path)] = {"original": original, "active": after}
         for name, item in previous.items():

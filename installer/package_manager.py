@@ -9,6 +9,7 @@ from backend.common import ROOT, command
 
 
 POWER_SERVICES = ("tlp.service", "tlp-pd.service")
+POWER_CONFLICTS = ("power-profiles-daemon", "tuned-ppd")
 
 
 def names(filename):
@@ -32,11 +33,19 @@ def pending_power_services():
 def plan(args, env, installed):
     official = names("required.txt") + names("desktop.txt")
     required_aur = names("aur.txt")
-    aur_names = required_aur + names("aur-optional.txt")
+    workstation_aur = names("workstation-aur.txt")
+    if not getattr(args, "desktop_only", False):
+        official += names("workstation.txt")
+        required_aur += workstation_aur
+        official += [f"{kernel}-headers" for kernel in ("linux", "linux-lts", "linux-zen", "linux-hardened")
+                     if kernel in installed]
+        if "AMD" in env.get("gpu", []):
+            official += names("workstation-amd.txt")
+    aur_names = required_aur + workstation_aur + names("aur-optional.txt")
     aur = ([] if args.skip_aur else required_aur) + [p for p in args.optional if p in aur_names]
     official += [p for p in args.optional if p not in aur_names]
-    if "sddm" in args.optional:
-        official.append("qt6-virtualkeyboard")
+    if "sddm" in args.optional or env.get("setupLogin"):
+        official += ["sddm", "qt6-virtualkeyboard"]
     helper = env["programs"]["yay"] or env["programs"]["paru"]
     pending = [pkg for pkg in dict.fromkeys(aur) if pkg not in installed]
     if pending:
@@ -46,7 +55,20 @@ def plan(args, env, installed):
         "already": [p for p in dict.fromkeys(official + aur) if p in installed],
         "aur": pending, "helper": helper,
         "enableServices": pending_power_services(),
+        "removePowerConflicts": [p for p in POWER_CONFLICTS if p in installed and "tlp-pd" in official],
+        "enableMultilib": bool(pending or set(official) - installed)
+        and any(p.startswith("lib32-") for p in official)
+        and "multilib" not in env.get("repos", ("multilib",)),
     }
+
+
+def admin_command(askpass=None):
+    env = dict(os.environ)
+    sudo = ["sudo"]
+    if askpass:
+        sudo.append("-A")
+        env.update(SUDO_ASKPASS=str(askpass), PACMAN_AUTH=str(Path(askpass).with_name("pacman-auth")))
+    return sudo, env
 
 
 def run_process(argv, *, env=None, cwd=None, log=None):
@@ -71,17 +93,25 @@ def run_process(argv, *, env=None, cwd=None, log=None):
 def apply(plan, *, yes, askpass=None, emit, log):
     missing, aur, helper = plan["missing"], plan["aur"], plan["helper"]
     services = plan.get("enableServices", [])
-    if not (missing or aur or services):
+    conflicts = plan.get("removePowerConflicts", [])
+    if not (missing or aur or services or conflicts):
         emit("Required packages are already installed.")
         return
     if os.geteuid() == 0:
         raise RuntimeError("Package installation must be started by a regular user.")
     options = ["--noconfirm"] if yes else []
-    env = dict(os.environ)
-    sudo = ["sudo"]
-    if askpass:
-        sudo.append("-A")
-        env.update(SUDO_ASKPASS=str(askpass), PACMAN_AUTH=str(Path(askpass).with_name("pacman-auth")))
+    sudo, env = admin_command(askpass)
+    if plan.get("enableMultilib"):
+        emit("Enabling Arch's multilib repository for the captured 32-bit packages…")
+        run_process([*sudo, "/usr/bin/python3", "-Es", "-m", "installer.system_setup", "multilib"],
+                    cwd=ROOT, env=env, log=log)
+    if conflicts:
+        if any(p not in POWER_CONFLICTS for p in conflicts):
+            raise RuntimeError("The plan contains an unknown power-profile package.")
+        # Ask pacman to validate dependencies before changing the competing provider.
+        run_process(["pacman", "-R", "--print", *conflicts], env=env, log=log)
+        emit("Replacing the existing power-profile provider with TLP…")
+        run_process([*sudo, "pacman", "-R", *options, *conflicts], env=env, log=log)
     # Refresh and upgrade as one transaction before building AUR packages,
     # including the case where the official set is already complete.
     if missing or aur:

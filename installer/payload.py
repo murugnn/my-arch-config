@@ -1,5 +1,6 @@
 """Map the captured files into a target home and validate an isolated copy."""
 import base64
+import json
 import os
 import re
 import shutil
@@ -112,6 +113,16 @@ def read_image(source):
     return image(data, 0o600)
 
 
+def wallpaper_target(source):
+    return Path.home() / "Pictures/wallpapers" / ("cerelac-imported" + Path(source).suffix.lower())
+
+
+def wallpaper_state(original, target):
+    values = json.loads(base64.b64decode(original["data"]))
+    values.update(wall=str(target), wallDir=str(target.parent))
+    return image((json.dumps(values, indent=4) + "\n").encode(), original["mode"], original["owner"])
+
+
 def personal_path(path, config, same_rice):
     rel = path.relative_to(config).as_posix() if path.is_relative_to(config) else None
     return bool(
@@ -195,9 +206,15 @@ def files(env, args):
             text = re.sub(r'((?:output|monitor)\s*=\s*)"eDP-1"', lambda m: m[1] + hypr.lua_string(primary), text)
             changes[path] = image(text.encode(), changes[path]["mode"])
 
-    for arg, basename in ((args.wallpaper, ".wallpaper_current"), (args.lock_wallpaper, ".hyprlock_current")):
-        if arg:
-            changes[cfg / "hypr/wallpaper_effects" / basename] = read_image(arg)
+    if args.wallpaper:
+        value = read_image(args.wallpaper)
+        target = wallpaper_target(args.wallpaper)
+        changes[target] = value
+        changes[cfg / "hypr/wallpaper_effects/.wallpaper_current"] = value
+        state = xdg("XDG_STATE_HOME", ".local/state") / "rice/glyph.json"
+        changes[state] = wallpaper_state(changes[state], target)
+    if args.lock_wallpaper:
+        changes[cfg / "hypr/wallpaper_effects/.hyprlock_current"] = read_image(args.lock_wallpaper)
     return changes
 
 
