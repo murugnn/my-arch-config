@@ -119,5 +119,6 @@ ShellRoot {
         function toggle(): void { walls.get().toggle(); }
         function open(): void { walls.get().open(); }
         function close(): void { walls.get().close(); }
+        function randomize(): void { walls.get().randomize(); }
     }
 }

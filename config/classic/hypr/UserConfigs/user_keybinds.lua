@@ -179,6 +179,22 @@ bind(
   { description = "Nothing Glyph wallpaper and effects picker" }
 )
 
+unbind("SUPER SHIFT", "W")
+bind(
+  "SUPER SHIFT",
+  "W",
+  exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh wall-effects"),
+  { description = "Wallpaper effects" }
+)
+
+unbind("CTRL ALT", "W")
+bind(
+  "CTRL ALT",
+  "W",
+  exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh wall-random"),
+  { description = "Random wallpaper" }
+)
+
 bind(
   "SUPER SHIFT",
   "X",

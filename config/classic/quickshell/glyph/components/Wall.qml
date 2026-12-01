@@ -4,11 +4,12 @@ import qs
 // wallpaper: the image as a dot matrix (look 0), a grey photo in the theme's tone (1), in color (2) or as color dots (3) — see shaders/wall.frag.
 // Over any look — ribbed glass (glass, rib width rib px, bend 0…1).
 // Two images: the one on screen and the incoming one. It arrived — a wave from origin, at the end they swap roles, the old one unloads.
-// An empty path — transparent: the grid and orb are under the wallpaper. opaque — the image covers everything, what's under it needn't be drawn
+// An empty path leaves the backdrop transparent. Use the original if the cached copy is unavailable.
 Item {
     id: root
 
     property string path
+    property string originalPath
     property int look: Theme.state.wallLook
     property real pitch: Theme.state.wallPitch
     property real bright: Theme.state.wallBright / 100
@@ -18,7 +19,7 @@ Item {
     property real beat: 0 // 0…1 the music's bass (services/Cava)
     property point origin: Qt.point(width / 2, height / 2)
     property bool animate: true // false — change at once, without the wave
-    readonly property bool opaque: fx.hasA > 0 && !run.running
+    readonly property bool hasImage: fx.hasA > 0 || fx.hasB > 0
 
     property bool flip: false // who's on screen: false — ia, true — ib
     readonly property Image cur: flip ? ib : ia
@@ -55,7 +56,11 @@ Item {
     }
     function check() {
         if (!pending || next.status === Image.Loading) return;
-        pending = false; // Error — goes to transparent, like an empty one
+        if (next.status === Image.Error && originalPath && next.source.toString() !== Theme.url(originalPath)) {
+            next.source = Theme.url(originalPath);
+            return;
+        }
+        pending = false;
         if (animate) run.restart();
         else swap();
     }

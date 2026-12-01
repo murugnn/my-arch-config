@@ -41,6 +41,9 @@ case "$TARGET" in
     ARG3="FIREWALL"
     FALLBACK_SCRIPT=""
     ;;
+  keybinds)
+    FALLBACK_SCRIPT="$SCRIPTSDIR/KeyHints.sh"
+    ;;
   clip|--clip)
     TARGET="clip"
     FALLBACK_SCRIPT="$SCRIPTSDIR/ClipManager.sh"
@@ -60,6 +63,15 @@ case "$TARGET" in
   wall|--wall|walls|--walls)
     TARGET="walls"
     FALLBACK_SCRIPT="${SCRIPTSDIR}/WallpaperSelect.sh"
+    ;;
+  wall-effects)
+    TARGET="walls"
+    FALLBACK_SCRIPT="$SCRIPTSDIR/WallpaperEffects.sh"
+    ;;
+  wall-random)
+    TARGET="walls"
+    ACTION="randomize"
+    FALLBACK_SCRIPT="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserScripts/WallpaperRandom.sh"
     ;;
   shot|--shot)
     TARGET="shot"

@@ -90,7 +90,6 @@ WlSessionLockSurface {
 
         Item {
             opacity: root.ph(0, 0.6)
-            Orb { visible: Theme.state.orb; x: stage.width - 720; y: stage.height - 580 }
             // Atmosphere (Theme.state.atmosphere, like in Nothing OS): while locked — the wallpaper in a haze, a little closer and slowly
             // breathing; password accepted — sharpness and scale return as the lock leaves
             Wall {
@@ -98,6 +97,7 @@ WlSessionLockSurface {
                 width: stage.width
                 height: stage.height
                 path: Quickshell.env("CERELAC_LOCK_WALLPAPER") || Theme.wallSrc(Theme.state.wall)
+                originalPath: Quickshell.env("CERELAC_LOCK_WALLPAPER") || Theme.state.wall
                 property real haze: Theme.state.atmosphere && !Theme.state.lite && !root.auth.leaving ? 1 : 0
                 Behavior on haze { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
                 property real breathe: 0
@@ -111,6 +111,7 @@ WlSessionLockSurface {
                 layer.enabled: wall.haze > 0
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 64; blur: wall.haze }
             }
+            Orb { visible: Theme.state.orb; x: stage.width - 720; y: stage.height - 580 }
         }
 
         Lb {

@@ -468,7 +468,7 @@ bind(
   exec_cmd("$HOME/.config/hypr/scripts/ThemeChanger.sh"),
   { description = "Global theme switcher using Wallust" }
 )
-bind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/KeyHints.sh"), { description = "help / cheat sheet" })
+bind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh keybinds"), { description = "Shortcut card" })
 bind("SUPER ALT", "R", exec_cmd("$HOME/.config/hypr/scripts/Refresh.sh"), { description = "refresh waybar and menus" })
 bind("SUPER ALT", "E", exec_cmd("$HOME/.config/hypr/scripts/RofiEmoji.sh"), { description = "emoji menu" })
 bind("SUPER", "S", exec_cmd("$HOME/.config/hypr/scripts/RofiSearch.sh"), { description = "web search" })
@@ -488,7 +488,6 @@ bind(
   exec_cmd("$HOME/.config/hypr/scripts/ChangeLayout.sh toggle"),
   { description = "toggle layouts" }
 )
-bind("SUPER ALT", "V", exec_cmd("$HOME/.config/hypr/scripts/ClipManager.sh"), { description = "clipboard manager" })
 bind(
   "SUPER CTRL",
   "R",
@@ -687,6 +686,7 @@ bind(
 )
 bind("CTRL ALT", "L", exec_cmd("$HOME/.config/hypr/scripts/LockScreen.sh"), { description = "lock screen" })
 bind("CTRL ALT", "P", exec_cmd("$HOME/.config/hypr/scripts/Wlogout.sh"), { description = "powermenu" })
+bind("CTRL ALT", "D", exec_cmd("$HOME/.config/hypr/scripts/Dock.sh"), { description = "toggle dock" })
 bind("SUPER SHIFT", "N", exec_cmd("swaync-client -t -sw"), { description = "notification panel" })
 bind(
   "SUPER SHIFT",

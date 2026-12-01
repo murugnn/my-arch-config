@@ -10,11 +10,12 @@ Singleton {
     id: root
 
     property bool active: false
+    property bool wallpaperPreview: false
     property var bars: Array(8).fill(0)
 
-    // the wallpaper's beat — how far the bass jumps above its last ~second, fast rise, slow fall: rests near 0, kicks reach .5–.9. Runs only if
-    // asked for (Theme.state.wallPulse, off by default) and music plays. From Isaqdn03/glyph-rice
-    readonly property bool beatOn: Theme.state.wallPulse && !Theme.state.lite && Theme.state.wall !== "" && Media.playing
+    // Use PipeWire while previewing the effect, or while music plays on a configured desktop.
+    readonly property bool beatOn: !Theme.state.lite && (wallpaperPreview
+        || (Theme.state.wallPulse && Theme.state.wall !== "" && Media.playing))
     property real bass: 0
     property real slow: 0.5
     onBarsChanged: {
@@ -32,6 +33,6 @@ Singleton {
         stdout: SplitParser {
             onRead: line => root.bars = line.split(";").filter(s => s !== "").map(v => v / 100)
         }
-        onRunningChanged: if (!running) { root.bars = Array(8).fill(0); root.bass = 0; }
+        onRunningChanged: if (!running) { root.bars = Array(8).fill(0); root.bass = 0; root.slow = 0.5; }
     }
 }

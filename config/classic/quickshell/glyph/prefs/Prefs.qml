@@ -580,7 +580,7 @@ PanelWindow {
             Opt {
                 title: "Dot grid"
                 hint: "A faint grid of dots behind everything."
-                about: "Shows only where the wallpaper leaves the background bare."
+                about: "Overlays a faint grid on your desktop background, including the wallpaper."
                 value: Theme.state.grid ? "on" : "off"
                 preview: look.home
                 Switch { on: Theme.state.grid; onFlip: look.flip("grid") }
@@ -588,7 +588,7 @@ PanelWindow {
             Opt {
                 title: "Orb"
                 hint: "A glowing orb at the lower right of the desktop and lock."
-                about: "A decoration only. Like the dot grid, it hides behind a wallpaper that fills the screen."
+                about: "The halftone orb stays visible over your wallpaper."
                 value: Theme.state.orb ? "on" : "off"
                 preview: look.home
                 Switch { on: Theme.state.orb; onFlip: look.flip("orb") }
@@ -1072,13 +1072,19 @@ PanelWindow {
         radius: 6
         color: Theme.bg
         border { width: 1; color: Theme.s3 }
-        Image {
-            visible: Theme.state.grid
-            anchors { fill: parent; margins: 12 }
-            fillMode: Image.Tile
-            source: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="1" fill="#${Theme.hex(Theme.s2)}"/></svg>`)
+        Wall {
+            id: background
+            anchors { fill: parent; margins: 1 }
+            path: Theme.wallSrc(Theme.state.wall)
+            originalPath: Theme.state.wall
+            animate: false
         }
-        Wall { anchors { fill: parent; margins: 1 } path: Theme.wallSrc(Theme.state.wall); animate: false }
+        DotGrid {
+            anchors { fill: parent; margins: 12 }
+            overWallpaper: background.hasImage
+            cell: 16
+            dot: 1
+        }
         Repeater {
             model: mini.apps && root.shown ? Hyprland.focusedMonitor?.activeWorkspace?.toplevels.values ?? [] : []
             Rectangle {

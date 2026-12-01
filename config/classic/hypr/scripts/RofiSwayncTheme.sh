@@ -34,6 +34,13 @@ fi
 
 mkdir -p "$THEMES_DIR"
 
+# Preserve the currently active SwayNC files as 'default' if no default snapshot exists.
+if [ ! -d "$THEMES_DIR/default" ] && [ -f "$SWAYNC_DIR/config.json" ] && [ -f "$SWAYNC_DIR/style.css" ]; then
+  mkdir -p "$THEMES_DIR/default"
+  cp -f "$SWAYNC_DIR/config.json" "$THEMES_DIR/default/config.json"
+  cp -f "$SWAYNC_DIR/style.css" "$THEMES_DIR/default/style.css"
+fi
+
 current_theme="default"
 if [ -f "$CURRENT_FILE" ]; then
   read -r current_theme <"$CURRENT_FILE" || current_theme="default"

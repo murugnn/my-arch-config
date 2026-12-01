@@ -4,9 +4,10 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.components
+import qs.services
 import "../prefs"
 
-// wallpapers: Super+Shift+W or settings → look. Not a grid of images — the whole screen is the preview: the selected one assembles in dots
+// Wallpapers: Super+W, Super+Shift+W or Settings → Look. The selected image fills the preview and assembles in dots
 // as a wave from the strip at the bottom. The strip — circle thumbnails in dots, the selected one in the center in a ring (it's lit by the fraction of the way through the collection),
 // under the one live right now — a red dot. The first circle — NOTHING: no image, just the grid and orb.
 // ←→ / the wheel — page through, tab — the look (dots / color dots / grey photo / color), g — glass, ↑↓ — the dot step, shift ↑↓ — brightness, ↵ or a click on
@@ -29,6 +30,7 @@ PanelWindow {
 
     property var files: [] // the originals that already have a copy, by name
     property var fresh: [] // what the current pass found
+    property bool randomPending: false
     readonly property var list: [""].concat(files)
     // the selected one — by path, the index — from it: while the cache is being written, new ones land in the middle and the strip doesn't shift
     property string pick: ""
@@ -38,6 +40,8 @@ PanelWindow {
     property int bright: 85
     property bool glass: false
     property bool pulse: false // the wallpaper swells with the music; starts cava once set
+    readonly property bool hasPicture: !!pick && (files.includes(pick) || pick === Theme.state.wall)
+    readonly property bool drawsDots: look === 0 || look === 3
     property bool hasCava: false
     Process { running: true; command: ["sh", "-c", "command -v cava"]; onExited: code => root.hasCava = code === 0 }
     property int rib: 28
@@ -77,22 +81,30 @@ PanelWindow {
     property real t: shown && mapped ? 1 : 0
     Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
     Binding { target: Sys; property: "wallOpen"; value: root.visible }
+    Binding { target: Cava; property: "wallpaperPreview"; value: root.shown && root.hasPicture && root.hasCava && root.pulse }
+
+    function refresh() {
+        if (scan.running) return;
+        fresh = [];
+        scan.running = true;
+    }
+    function randomize() {
+        randomPending = true;
+        refresh();
+    }
 
     function open() {
         const s = Theme.state;
         pick = s.wall;
         view = s.wall;
-        look = s.wallLook;
+        look = lookIds.includes(s.wallLook) ? s.wallLook : lookIds[0];
         pitch = s.wallPitch;
         bright = s.wallBright;
         glass = s.wallGlass;
         pulse = s.wallPulse;
         rib = s.wallRib;
         bend = s.wallBend;
-        if (!scan.running) {
-            fresh = [];
-            scan.running = true;
-        }
+        refresh();
         shown = true;
         stage.forceActiveFocus();
     }
@@ -134,6 +146,12 @@ magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv
         onExited: {
             const f = root.fresh.slice().sort();
             if (f.join("\n") !== root.files.join("\n")) root.files = f;
+            if (root.randomPending) {
+                root.randomPending = false;
+                const choices = f.filter(path => path !== Theme.state.wall);
+                if (choices.length) Theme.state.wall = choices[Math.floor(Math.random() * choices.length)];
+                else if (!f.length) Quickshell.execDetached(["notify-send", "Wallpaper", "Add an image to " + root.dir]);
+            }
         }
     }
 
@@ -154,42 +172,39 @@ magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv
             if (e.key === Qt.Key_Left || e.key === Qt.Key_H) root.go(-1);
             else if (e.key === Qt.Key_Right || e.key === Qt.Key_L) root.go(1);
             else if (e.key === Qt.Key_Home) root.pick = "";
-            else if (e.key === Qt.Key_Tab) root.stepLook(1);
-            else if (e.key === Qt.Key_Backtab) root.stepLook(-1);
-            else if (e.key === Qt.Key_G) root.glass = !root.glass;
-            else if ((up || down) && e.modifiers & Qt.ShiftModifier) root.bright = Math.max(10, Math.min(100, root.bright + (up ? 5 : -5)));
-            else if (up || down) root.pitch = Math.max(4, Math.min(32, root.pitch + (up ? 1 : -1)));
+            else if (e.key === Qt.Key_Tab && root.hasPicture) root.stepLook(1);
+            else if (e.key === Qt.Key_Backtab && root.hasPicture) root.stepLook(-1);
+            else if (e.key === Qt.Key_G && root.hasPicture) root.glass = !root.glass;
+            else if (root.hasPicture && (up || down) && (e.modifiers & Qt.ShiftModifier)) root.bright = Math.max(10, Math.min(100, root.bright + (up ? 5 : -5)));
+            else if (root.hasPicture && root.drawsDots && (up || down)) root.pitch = Math.max(4, Math.min(32, root.pitch + (up ? 1 : -1)));
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.apply();
             else if (e.key === Qt.Key_Escape) root.close();
             else return;
             e.accepted = true;
         }
 
-        // the same as under the home wallpaper: the grid and orb — visible at NOTHING and in the wave toward it; the image covered it — don't draw
         Rectangle { anchors.fill: parent; color: Theme.bg }
-        Image {
-            visible: Theme.state.grid && !prev.item?.opaque
-            anchors.fill: parent
-            fillMode: Image.Tile
-            source: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="1.5" fill="#${Theme.hex(Theme.s2)}"/></svg>`)
-        }
-        Orb { visible: Theme.state.orb && !prev.item?.opaque; x: stage.width - 720; y: stage.height - 580 }
         // the preview lives while the picker is visible: closed — the two screen-sized images are unloaded
         Loader {
             id: prev
             anchors.fill: parent
             active: root.visible
             sourceComponent: Wall {
-                path: root.files.includes(root.view) ? Theme.wallSrc(root.view) : ""
+                path: Theme.wallSrc(root.view)
+                originalPath: root.view
                 look: root.look
                 pitch: root.pitch
                 bright: root.bright / 100
                 glass: root.glass
                 rib: root.rib
                 bend: root.bend / 100
+                beat: root.pulse ? Cava.bass : 0
                 origin: Qt.point(width / 2, 850)
             }
         }
+
+        DotGrid { anchors.fill: parent; overWallpaper: prev.item?.hasImage ?? false }
+        Orb { visible: Theme.state.orb; x: stage.width - 720; y: stage.height - 580 }
 
         // the wheel — page through; a click outside — take focus off the knobs
         MouseArea {
@@ -243,21 +258,23 @@ magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv
             anchors { right: parent.right; rightMargin: 150 - 30 * (1 - root.t) }
             y: 110
             spacing: 30
+            enabled: root.hasPicture
+            opacity: enabled ? 1 : 0.45
             Pick { anchors.right: parent.right; label: "look"; opts: root.looks; cur: root.lookIds.indexOf(root.look); onPicked: i => root.look = root.lookIds[i] }
             Pick { visible: root.hasCava; anchors.right: parent.right; label: "beat"; opts: ["still", "music"]; cur: root.pulse ? 1 : 0; onPicked: i => root.pulse = i === 1 }
             Row {
                 anchors.right: parent.right
                 spacing: 36
-                Dial { size: 120; label: "dot · px"; from: 4; to: 32; live: true; value: root.pitch; onMoved: v => root.pitch = v }
+                Dial { enabled: root.drawsDots; opacity: root.drawsDots ? 1 : 0.4; size: 120; label: "dot · px"; from: 4; to: 32; live: true; value: root.pitch; onMoved: v => root.pitch = v }
                 Dial { size: 120; label: "light · %"; from: 10; to: 100; step: 5; live: true; value: root.bright; onMoved: v => root.bright = v }
             }
-            // glass: a toggle, the rib width and bend; turned off — the rings are paler, but they still turn
+            // The rib controls apply only while glass is on.
             Row {
                 anchors.right: parent.right
                 spacing: 36
                 Toggle { anchors.verticalCenter: parent.verticalCenter; span: 160; text: "glass"; on: root.glass; onFlip: root.glass = !root.glass }
-                Dial { opacity: root.glass ? 1 : 0.4; size: 120; label: "rib · px"; from: 8; to: 80; step: 2; live: true; value: root.rib; onMoved: v => root.rib = v }
-                Dial { opacity: root.glass ? 1 : 0.4; size: 120; label: "bend · %"; from: 0; to: 100; step: 5; live: true; value: root.bend; onMoved: v => root.bend = v }
+                Dial { enabled: root.glass; opacity: root.glass ? 1 : 0.4; size: 120; label: "rib · px"; from: 8; to: 80; step: 2; live: true; value: root.rib; onMoved: v => root.rib = v }
+                Dial { enabled: root.glass; opacity: root.glass ? 1 : 0.4; size: 120; label: "bend · %"; from: 0; to: 100; step: 5; live: true; value: root.bend; onMoved: v => root.bend = v }
             }
         }
 
@@ -323,10 +340,10 @@ magick "\${1##*.}:$1[0]" -resize "$3" -quality 90 "$2/.$b.jpg" 2>/dev/null && mv
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 56 }
             spacing: 34
             Lb { text: "←→ browse" }
-            Lb { text: "tab look" }
-            Lb { text: "g glass" }
-            Lb { text: "↑↓ dot size" }
-            Lb { text: "shift ↑↓ light" }
+            Lb { visible: root.hasPicture; text: "tab look" }
+            Lb { visible: root.hasPicture; text: "g glass" }
+            Lb { visible: root.hasPicture && root.drawsDots; text: "↑↓ dot size" }
+            Lb { visible: root.hasPicture; text: "shift ↑↓ light" }
             Lb { text: "↵ set" }
             Lb { text: "esc back"; TapHandler { onTapped: root.close() } }
         }

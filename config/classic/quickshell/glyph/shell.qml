@@ -132,9 +132,9 @@ ShellRoot {
     // don't arrive at once, and gtk shouldn't be poked twice
     Timer { id: paint; interval: 300; onTriggered: Theme.apply() }
     // the wallpaper's tones (Theme.pick) — here, not in Theme: the lock loads it too, and the ready ones in glyph.json are enough
-    // for it. Empty — the wallpaper copy didn't load (greys give 16 colors): the old tones stay. A new wallpaper starts on the first tone
+    // The original supplies colors even on first login, before any wallpaper cache exists.
     ColorQuantizer {
-        source: Theme.url(Theme.wallSrc(Theme.state.wall))
+        source: Theme.url(Theme.state.wall)
         depth: 4
         rescaleSize: 64
         onColorsChanged: {
@@ -208,6 +208,7 @@ ShellRoot {
         function toggle(): void { walls.get().toggle(); }
         function open(): void { walls.get().open(); }
         function close(): void { walls.get().close(); }
+        function randomize(): void { walls.get().randomize(); }
     }
     IpcHandler {
         target: "power"

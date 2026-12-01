@@ -1,5 +1,5 @@
 /* ---- 💫 https://github.com/Nebelung-cloud/glyph-rice 💫 ---- */
-/* Nothing Glyph theme for Rofi launcher & KoolDots Quick Settings / Menus */
+/* Glyph Clipboard and Charms appearance, shared by the desktop's Rofi menus. */
 
 configuration {
     modi: "drun,run,filebrowser,window";
@@ -7,7 +7,7 @@ configuration {
     display-drun: "APPS";
     display-run: "RUN";
     display-filebrowser: "FILES";
-    display-window: "WIN";
+    display-window: "WINDOWS";
     drun-display-format: "{name}";
     hover-select: true;
     me-select-entry: "";
@@ -15,243 +15,173 @@ configuration {
 }
 
 * {
-    glyph-s0: #000000;
-    glyph-s1: #0E0E0E;
-    glyph-s2: #1A1A1A;
-    glyph-s3: #2A2A2A;
-    glyph-muted: #4A4A4A;
-    glyph-dim: #8C8C8C;
+    glyph-panel: #0E0E0E;
+    glyph-tile: #1A1A1A;
+    glyph-line: #2A2A2A;
+    glyph-grey: #8C8C8C;
     glyph-fg: #F2F2F2;
+    glyph-ink: #000000;
+    glyph-accent: #D71921;
     glyph-red: #D71921;
-
-    background: #0E0E0E;
     background-color: transparent;
-    foreground: #F2F2F2;
-    border-color: #2A2A2A;
-    separatorcolor: #1A1A1A;
-
-    normal-background: transparent;
-    normal-foreground: #F2F2F2;
-    alternate-normal-background: transparent;
-    alternate-normal-foreground: #F2F2F2;
-    selected-normal-background: #F2F2F2;
-    selected-normal-foreground: #000000;
-
-    active-background: #1A1A1A;
-    active-foreground: #F2F2F2;
-    alternate-active-background: #1A1A1A;
-    alternate-active-foreground: #F2F2F2;
-    selected-active-background: #D71921;
-    selected-active-foreground: #F2F2F2;
-
-    urgent-background: #1A1A1A;
-    urgent-foreground: #D71921;
-    alternate-urgent-background: #1A1A1A;
-    alternate-urgent-foreground: #D71921;
-    selected-urgent-background: #D71921;
-    selected-urgent-foreground: #F2F2F2;
-
-    font: "Space Grotesk 11";
-    text-color: #F2F2F2;
+    text-color: @glyph-fg;
+    font: "Space Grotesk 12";
 }
+
+@import "~/.config/hypr/rofi/glyph-colors.rasi"
 
 window {
     transparency: "real";
     location: center;
     anchor: center;
-    fullscreen: false;
-    width: 720px;
+    width: 760px;
+    padding: 16px 20px;
     border-radius: 28px;
     border: 1px solid;
-    border-color: #2A2A2A;
-    background-color: #0E0E0E;
-    padding: 18px;
-    cursor: "default";
+    border-color: @glyph-tile;
+    background-color: @glyph-panel;
+    cursor: default;
 }
 
 mainbox {
-    enabled: true;
-    spacing: 12px;
-    margin: 0px;
-    padding: 0px;
-    background-color: transparent;
+    spacing: 8px;
     children: [ "inputbar", "message", "listview" ];
 }
 
 inputbar {
-    enabled: true;
-    spacing: 10px;
-    margin: 0px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    border: 1px solid;
-    border-color: #2A2A2A;
-    background-color: #1A1A1A;
-    text-color: #F2F2F2;
-    children: [ "prompt", "entry", "mode-switcher" ];
+    children: [ "textbox-search", "entry", "prompt", "mode-switcher" ];
+    spacing: 12px;
+    padding: 6px 12px;
+    border: 0px;
+    border-radius: 22px;
+    background-color: @glyph-tile;
 }
 
-prompt {
-    enabled: true;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background-color: #D71921;
-    text-color: #F2F2F2;
-    font: "Doto Bold 11";
-}
-
-textbox-prompt-colon {
-    enabled: true;
+textbox-search {
+    content: "󰍉";
     expand: false;
-    str: "◉";
-    padding: 4px 6px;
-    text-color: #D71921;
-    background-color: transparent;
-    font: "JetBrainsMono Nerd Font 12";
+    font: "JetBrainsMono Nerd Font 14";
+    text-color: @glyph-grey;
+    vertical-align: 0.5;
 }
 
 entry {
-    enabled: true;
     expand: true;
-    padding: 4px 6px;
-    background-color: transparent;
-    text-color: #F2F2F2;
+    padding: 3px 0px;
     cursor: text;
-    placeholder: "Search...";
-    placeholder-color: #8C8C8C;
+    cursor-color: @glyph-accent;
+    cursor-width: 2px;
+    placeholder: "Search";
+    placeholder-color: @glyph-grey;
+    vertical-align: 0.5;
+}
+
+prompt {
+    expand: false;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background-color: @glyph-line;
+    text-color: @glyph-fg;
+    font: "Space Mono 10";
     vertical-align: 0.5;
 }
 
 mode-switcher {
-    enabled: true;
     expand: false;
     spacing: 4px;
-    background-color: transparent;
 }
 
 button {
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 999px;
-    background-color: transparent;
-    text-color: #8C8C8C;
-    font: "Space Mono Bold 9";
+    text-color: @glyph-grey;
+    font: "Space Mono 10";
     cursor: pointer;
     vertical-align: 0.5;
 }
 
 button selected {
-    background-color: #F2F2F2;
-    text-color: #000000;
+    background-color: @glyph-fg;
+    text-color: @glyph-ink;
 }
 
 message {
-    enabled: true;
-    margin: 0px;
-    padding: 8px 14px;
-    border-radius: 16px;
-    border: 1px solid;
-    border-color: #1A1A1A;
-    background-color: #1A1A1A;
+    padding: 0px 8px;
+    border: 0px;
 }
 
 textbox {
-    background-color: transparent;
-    text-color: #8C8C8C;
+    text-color: @glyph-grey;
     font: "Space Mono 10";
-    vertical-align: 0.5;
-    horizontal-align: 0.0;
 }
 
 listview {
-    enabled: true;
     columns: 1;
-    lines: 8;
+    lines: 7;
     cycle: true;
     dynamic: true;
     scrollbar: true;
-    layout: vertical;
-    reverse: false;
     fixed-height: false;
-    fixed-columns: true;
-    spacing: 5px;
-    background-color: transparent;
-    text-color: #F2F2F2;
+    spacing: 4px;
+    border: 0px;
 }
 
 scrollbar {
     width: 4px;
-    border: 0px;
     handle-width: 4px;
-    handle-color: #D71921;
-    background-color: #1A1A1A;
-    border-radius: 999px;
+    handle-color: @glyph-grey;
+    handle-rounded-corners: true;
+    background-color: @glyph-tile;
+    border-radius: 2px;
 }
 
 element {
-    enabled: true;
     spacing: 12px;
-    margin: 0px;
-    padding: 10px 16px;
-    border-radius: 18px;
-    border: 1px solid;
-    border-color: transparent;
-    background-color: transparent;
-    text-color: #F2F2F2;
+    padding: 6px 11px;
+    border: 0px;
+    border-radius: 16px;
     cursor: pointer;
 }
 
-element normal.normal {
+element normal.normal, element alternate.normal {
     background-color: transparent;
-    text-color: #F2F2F2;
+    text-color: @glyph-fg;
 }
 
-element alternate.normal {
-    background-color: transparent;
-    text-color: #F2F2F2;
+element normal.active, element alternate.active {
+    background-color: @glyph-tile;
+    text-color: @glyph-fg;
 }
 
-element normal.urgent {
-    background-color: #1A1A1A;
-    text-color: #D71921;
+element normal.urgent, element alternate.urgent {
+    background-color: @glyph-tile;
+    text-color: @glyph-red;
 }
 
-element normal.active {
-    background-color: #1A1A1A;
-    text-color: #F2F2F2;
-    border-color: #2A2A2A;
-}
-
-element selected.normal {
-    background-color: #F2F2F2;
-    text-color: #000000;
-    border-color: #F2F2F2;
-}
-
-element selected.urgent {
-    background-color: #D71921;
-    text-color: #F2F2F2;
-    border-color: #D71921;
-}
-
-element selected.active {
-    background-color: #D71921;
-    text-color: #F2F2F2;
-    border-color: #D71921;
+element selected.normal, element selected.active, element selected.urgent {
+    background-color: @glyph-fg;
+    text-color: @glyph-ink;
 }
 
 element-icon {
-    background-color: transparent;
     text-color: inherit;
-    size: 24px;
+    size: 20px;
     cursor: inherit;
     vertical-align: 0.5;
 }
 
 element-text {
-    background-color: transparent;
     text-color: inherit;
-    highlight: bold #D71921;
+    highlight: bold;
     cursor: inherit;
     vertical-align: 0.5;
-    horizontal-align: 0.0;
+}
+
+@media ( max-width: 920px ) {
+    window { width: 82%; }
+}
+
+@media ( max-width: 700px ) {
+    window { width: 94%; }
+    mode-switcher { enabled: false; }
 }
