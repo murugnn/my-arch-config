@@ -9,14 +9,15 @@ The source is the maintainer’s running Arch workstation. Git tag `checkpoint-b
 | KoolDots | The split Lua entry point, original module order, current ML4W Dynamic animation override, monitor profiles, window and workspace rules, submaps, Rofi customization menu and generated keybinding viewer |
 | Glyph | Launcher, bar, notifications, quick panel, preferences, lock screen, idle integration, overview, power menu, clipboard, screenshot selector and Visual Search |
 | Waybar fallback | The saved `BOT-&-Left-SouthWest` layout, `Nothing.css`, shared module files, Wallust palette and the original Glyph/Waybar switcher |
-| Appearance | Hyprland Rofi’s `nothing.rasi`, global Rofi’s sidebar theme, the Nothing and default SwayNC and Wlogout presets, Kitty’s Monokai Classic and Wallust paths, Ghostty’s Catppuccin Mocha, Kvantum Mocha Blue, and both active Flat Remix GTK variants |
+| Appearance | Hyprland Rofi’s `nothing.rasi`, global Rofi’s sidebar theme, the Nothing and default SwayNC and Wlogout presets, Kitty’s Monokai Classic and Wallust paths, and both active Flat Remix GTK variants |
+| Ghostty and Kvantum | Ghostty defaults to Catppuccin Mocha and also bundles Nothing. Kvantum defaults to Catppuccin Mocha Blue and also bundles Catppuccin Latte Blue. |
 | Login and shell | The workstation’s Nothing SDDM source and on-screen keyboard in the opt-in login helper, licensed fonts, the Oh My Zsh setup, and its Pokémon terminal greeting |
 | Services and dependencies | Audio and Bluetooth integration, network tray, wallpaper and palette generation, local wallpaper selection, capture tools and the existing hardware compatibility paths |
 
 ## Approved differences
 
 - Removed the earlier Cerelac settings app and its **Super+Shift+C** shortcut from the package. The generated keybinding viewer has 207 entries, in the same order as the live cache after excluding this one approved entry.
-- Removed alternate Waybar layouts and styles, Rofi, Wlogout, Kitty, Ghostty and Kvantum choices, and alternate animation presets. The Starship library and its menu entry were removed because the workstation’s terminal starts with Oh My Zsh and has no saved Starship selection.
+- Removed alternate Waybar layouts and styles, alternate Rofi, Wlogout and Kitty choices, and alternate animation presets. The Starship library and its menu entry were removed because the workstation’s terminal starts with Oh My Zsh and has no saved Starship selection.
 - Removed the unused top-level Quickshell component copies. Glyph and both shortcut-driven overview configurations have their own entry points and component trees. The Wallust target for the shared Quickshell palette remains available. Removed the legacy capture helper superseded by Glyph Visual Search.
 - Kept private wallpapers and media paths out of the package. Blank defaults, local image import, empty-library checks, wallpaper portability fixes, reset notification state and relative theme symlinks are deliberate. The SDDM theme uses a portable, managed name and relative font links.
 - The live animation override, selected Waybar layout and stylesheet, selected Rofi file, and retained Glyph shell match by content. Palette values were refreshed from the workstation. Trailing whitespace in the generated Waybar palette was omitted. Glyph state retains the live preferences with the existing private media exceptions.
@@ -28,9 +29,9 @@ Sizes are the sum of tracked file and symlink contents. Private audit data, Git 
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Tracked entries | 2,237 | 1,478 |
-| Checkout content | 55.8 MiB | 22.8 MiB |
-| Configuration entries | 1,397 | 637 |
+| Tracked entries | 2,237 | 1,481 |
+| Checkout content | 55.8 MiB | 22.9 MiB |
+| Configuration entries | 1,397 | 640 |
 | Entries under `assets/` | 793 | 794 |
 | Script entries | 175 | 174 |
 | Bundled GTK theme variants | 2 | 2 |
@@ -46,7 +47,7 @@ Sizes are the sum of tracked file and symlink contents. Private audit data, Git 
 | Optional packages | 13 | 12 |
 | Direct official package sizes | 1.21 GiB | 1.20 GiB |
 
-The package-size estimate uses Arch package metadata for the explicit official manifests. It excludes transitive dependencies and AUR packages. The prune removed 762 entries. Of those, 201 count as duplicate instances when each byte-identical group retains one representative for counting purposes. The other 561 are retired files. Starship and Python PyQuery were dropped from the required package list. Pokémon Colorscripts moved from optional to required to match the running terminal setup, and `diffutils` supplies the `cmp` command required by the animation and monitor-profile selectors.
+The package-size estimate uses Arch package metadata for the explicit official manifests. It excludes transitive dependencies and AUR packages. The prune removed 759 entries. Of those, 201 count as duplicate instances when each byte-identical group retains one representative for counting purposes. The other 558 are retired files. Starship and Python PyQuery were dropped from the required package list. Pokémon Colorscripts moved from optional to required to match the running terminal setup, and `diffutils` supplies the `cmp` command required by the animation and monitor-profile selectors.
 
 ## Verification
 
