@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from backend.common import read_json, state_home, write_json
 from backend.transaction import entries, image, snapshot, transact
-from installer import main, package_manager, payload, recovery, ui
+from installer import gui, login, main, package_manager, payload, recovery, ui
 
 
 class InstallerTests(unittest.TestCase):
@@ -152,6 +152,36 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.manifest.exists())
         self.assertIn("invalid config", (state_home() / "installation.log").read_text())
 
+    def test_gtk_callbacks_apply_reviewed_transaction_without_display(self):
+        args = main.parser().parse_args(["--fresh", "--gui", "--skip-aur", "--yes"])
+        plan, reviewed, summary = gui.prepare_review(args, self.env, self.manifest, self.journal)
+        self.assertEqual(plan["mode"], "fresh")
+        self.assertIn(str(self.entry), summary)
+        self.assertFalse(self.entry.exists())
+        applied = gui.apply_review(args, self.env, self.manifest, self.journal, reviewed, lambda _: None)
+        self.assertEqual(applied["mode"], "fresh")
+        self.assertTrue(self.entry.is_file())
+        self.assertTrue(self.manifest.is_file())
+        kwargs = main.package_manager.apply.call_args.kwargs
+        self.assertEqual(kwargs["askpass"].name, "askpass")
+        self.assertFalse(kwargs["askpass"].exists())
+
+    def test_prune_removes_unused_managed_layout_but_keeps_a_local_selection(self):
+        bar = self.hypr / "waybar"
+        selector = bar / "config"
+        obsolete = bar / "configs/old-layout"
+        retained = bar / "configs/current-layout"
+        self.store(obsolete, "legacy layout")
+        self.store(retained, "current layout")
+        selector.symlink_to("configs/current-layout")
+        changes = {selector: snapshot(selector), retained: snapshot(retained)}
+        managed = {str(path): {"original": None, "deployed": snapshot(path)}
+                   for path in (selector, obsolete, retained)}
+        self.assertEqual(payload.pruned_managed_files(changes, managed), {obsolete: None})
+        selector.unlink()
+        selector.symlink_to("configs/old-layout")
+        self.assertEqual(payload.pruned_managed_files(changes, managed), {})
+
     def test_recovery_after_interruption(self):
         self.store(self.entry, "-- old")
         records = entries({self.entry: image(b"-- new", 0o644)})
@@ -228,6 +258,19 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.journal.exists())
 
 
+class LoginTests(unittest.TestCase):
+    def test_sddm_payload_installs_its_keyboard_and_relative_fonts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            login.configure("sddm", root)
+            theme = root / "usr/share/sddm/themes/cerelac-glyph"
+            self.assertTrue((theme / "VirtualKeyboard.qml").is_file())
+            self.assertTrue((theme / "fonts/Doto[ROND,wght].ttf").is_file())
+            login.configure("restore", root)
+            self.assertFalse((theme / "Main.qml").exists())
+            self.assertFalse((theme / "fonts").is_symlink())
+
+
 class PackageTests(unittest.TestCase):
     def test_reviewed_packages_and_bootstrap(self):
         flags = main.parser().parse_args(["--with", "blueman", "zen-browser-bin"])
@@ -253,6 +296,11 @@ class PackageTests(unittest.TestCase):
                 patch("installer.package_manager.inventory", return_value=[]):
             with self.assertRaisesRegex(RuntimeError, "missing after installation"):
                 package_manager.apply(plan, yes=True, emit=lambda _: None, log=None)
+
+    def test_sddm_selection_includes_virtual_keyboard(self):
+        args = main.parser().parse_args(["--skip-aur", "--with", "sddm"])
+        plan = package_manager.plan(args, {"programs": {"yay": None, "paru": None}}, set())
+        self.assertIn("qt6-virtualkeyboard", plan["missing"])
 
 
 @unittest.skipUnless(shutil.which("Hyprland") and shutil.which("luac"), "Hyprland and Lua are required")

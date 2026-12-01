@@ -18,7 +18,6 @@ INSTALL_MODES = {"fresh", "migrate", "update", "repair"}
 COMPONENTS = {
     "sddm": "SDDM login manager",
     "blueman": "Bluetooth manager",
-    "pokemon-colorscripts-git": "Pokémon terminal artwork",
     "mpv": "MPV media player",
     "yt-dlp": "Video downloader",
     "mpvpaper": "Video wallpaper support",

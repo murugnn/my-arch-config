@@ -286,7 +286,6 @@ class RepoAndInstallerIntegrationTests(unittest.TestCase):
         for rel in (
             "scripts/circle-to-search/launch",
             "scripts/circle-to-search/region-search",
-            "scripts/circle-to-search/capture",
             "scripts/circle-to-search/crop",
             "scripts/circle-to-search/visual-search",
             "scripts/circle-to-search/ocr",

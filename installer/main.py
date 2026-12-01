@@ -125,7 +125,9 @@ def parser():
     modes.add_argument("--minimal", dest="mode", action="store_const", const="fresh",
                        help="install the full captured desktop on minimal Arch")
     modes.add_argument("--restore-backup", dest="backup_id", metavar="ID")
-    args.add_argument("--tui", "--no-gui", action="store_true", help=argparse.SUPPRESS)
+    interface = args.add_mutually_exclusive_group()
+    interface.add_argument("--gui", action="store_true", help="open the GTK4 installer")
+    interface.add_argument("--tui", "--no-gui", action="store_true", help="use the terminal installer (default)")
     args.add_argument("--dry-run", action="store_true")
     args.add_argument("--yes", action="store_true", help="approve the reviewed plan without a second prompt")
     args.add_argument("--replace-existing", action="store_true", help="allow backed-up migration of conflicting files")
@@ -207,6 +209,7 @@ def build_plan(args, env, installed):
         if path not in changes and (path.is_relative_to(release) or path.is_relative_to(retired_fonts)
                                     or path.is_relative_to(retired_search_overlay) or path in retired):
             changes[path] = record["original"]
+    changes.update(payload.pruned_managed_files(changes, managed))
     permitted(changes)
     payload.verify_links({p: v for p, v in changes.items() if str(p) not in managed or v != managed[str(p)]["original"]})
     for path, desired in changes.items():
@@ -360,7 +363,7 @@ def describe(plan, manifest, journal):
     return lines
 
 
-def execute(args, env, manifest, journal, *, reviewed=None, log=print):
+def execute(args, env, manifest, journal, *, reviewed=None, askpass=None, log=print):
     state = manifest.parent
     if args.dry_run:
         return make_plan(args, env, read_json(manifest), manifest, journal)
@@ -409,7 +412,7 @@ def execute(args, env, manifest, journal, *, reviewed=None, log=print):
         changes = {Path(row["path"]): row["after"] for row in rows}
 
         def stage():
-            package_manager.apply(plan["packages"], yes=True, emit=log, log=log)
+            package_manager.apply(plan["packages"], yes=True, askpass=askpass, emit=log, log=log)
             log("Validating the captured Lua desktop in an isolated staging home…")
             payload.verify_config({**changes, **{Path(p): data for p, data in plan["preservedLua"].items()}})
             log("Deploying reviewed file changes…")
@@ -458,6 +461,13 @@ def run(args):
     installed = read_json(manifest)
     if not env["arch"] and installed_mode(args, env, installed) not in ("restore", "uninstall", "backup", "restore-backup"):
         raise RuntimeError("The installer targets Arch Linux.")
+    if args.gui and not (args.dry_run or args.backup_id):
+        if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+            raise RuntimeError("GTK4 requires a Wayland or X11 session. Use --tui from a TTY.")
+        from installer import gui
+        if not gui.available():
+            raise RuntimeError("Install gtk4 and python-gobject, or use --tui.")
+        return gui.run_installer(args, env, manifest, journal)
     interactive = not (args.yes or args.dry_run) and ui.interactive()
     if interactive and not (args.mode or args.backup_id):
         choices = (["restore"] if pending_journal(journal) else

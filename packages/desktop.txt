@@ -59,7 +59,6 @@ tesseract-data-eng
 git
 unzip
 python-requests
-python-pyquery
 python-dbus
 python-gobject
 zenity
@@ -85,7 +84,6 @@ papirus-icon-theme
 xdg-user-dirs
 xdg-utils
 ghostty
-starship
 zsh-autosuggestions
 zsh-syntax-highlighting
 gsettings-system-schemas

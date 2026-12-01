@@ -289,6 +289,9 @@ idx=0
 
 for item in "${MENU_ITEMS[@]}"; do
     preset_id="${PRESET_MAP[$item]:-}"
+    if [[ -n "$preset_id" && ! -f "$THEMES_DIR/$preset_id/style.css" && ! -d "$THEMES_DIR/$preset_id/icons" ]]; then
+        continue
+    fi
     if [[ -n "$preset_id" && "$preset_id" == "$CURRENT_PRESET" ]]; then
         DISPLAY_OPTIONS+=("$item  ✓")
         DEFAULT_ROW=$idx

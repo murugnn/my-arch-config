@@ -8,11 +8,14 @@ Use a regular user on an up-to-date Arch Linux system with internet access and a
 
 ```bash
 ./install.sh                    # Open the terminal checklist
+./install.sh --gui              # Open the GTK4 checklist from a graphical session
 ./install.sh --fresh --dry-run  # Preview a fresh install
 ./install.sh --fresh
 ```
 
 The installer uses Whiptail in the current terminal, as JaKooLit’s Arch installer does. Use the arrow keys to move, Space to toggle options, and Tab to reach OK or Cancel. After the checklist, review the package, file, and backup plan and confirm before applying it. `--yes` uses the supplied flags and approves the plan without prompting. Conflicting files still need explicit approval through the prompt or `--replace-existing`. [JaKooLit Arch installer](https://github.com/JaKooLit/Arch-Hyprland/blob/main/install.sh)
+
+The GTK4 checklist uses the same package plan, configuration validation, backups, and recovery as Whiptail. Use `--tui` from a terminal. Named backup and recovery commands are available from the terminal.
 
 Start Hyprland from a local TTY.
 
@@ -20,7 +23,7 @@ Start Hyprland from a local TTY.
 ~/.local/bin/start-cerelac-hyprland
 ```
 
-The helper uses Arch's `start-hyprland`. If you choose the optional SDDM package, enable the login manager separately when you want it and select Hyprland on its login screen. The installer retains the machine's graphics drivers and network configuration.
+The helper uses Arch's `start-hyprland`. If you choose SDDM, apply the bundled Nothing login appearance with `./scripts/glyph-login sddm`. Enable the login manager separately and select Hyprland on its login screen. The installer retains the machine's graphics drivers and network configuration.
 
 To use the captured prompt as your login shell, select Zsh with `chsh -s /usr/bin/zsh` before your next login.
 
@@ -60,7 +63,7 @@ See [dependency and hardware notes](docs/dependencies.md) for required Arch and 
 ./uninstall.sh
 ```
 
-Migration reviews collisions and backs up affected files individually. Compatible KoolDots monitor, input, shortcut, and other personal overrides are preserved by default. Use `--no-preserve` when you want the captured defaults on a migration. For other Hyprland configurations, review the backup and transfer hardware or personal settings to the KoolDots Lua modules after installation.
+Migration reviews collisions and backs up affected files individually. Compatible KoolDots monitor, input, shortcut, and other personal overrides are preserved by default. Use `--no-preserve` when you want the captured defaults on a migration. For other Hyprland configurations, review the backup and transfer hardware or personal settings to the KoolDots Lua modules after installation. Updates retire previously managed theme files when the old collection is unused. Local edits and selected alternatives keep their collection, and unmanaged files remain outside the update plan.
 
 Backups, the manifest, transaction journal, and `installation.log` live under `~/.local/state/cerelac-rice`. `./restore.sh` recovers an interrupted transaction first, then uses the previous successful operation's checkpoint when there is no pending journal. `--restore-backup` applies a checkpoint by ID. Uninstall restores original managed files and removes files introduced by the installer. All recovery commands operate on managed files and leave system packages at their current versions.
 

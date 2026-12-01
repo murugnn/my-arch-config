@@ -567,7 +567,6 @@ handle_choice() {
   "Edit System Default Settings")
     file="$(resolve_system_lua_file system_settings.lua)"
     ;;
-  "Change Starship Prompt") "$scriptsDir/ChangeStarshipPrompt.sh" ;;
   "Set SDDM Wallpaper")
     if [[ -n "$quick_settings_monitor" ]]; then
       "$scriptsDir/sddm_wallpaper.sh" --normal "$quick_settings_monitor"
@@ -769,7 +768,6 @@ EOF
   "[[ Misc ]]")
     options=$(
       cat <<EOF
-Change Starship Prompt
 Set SDDM Wallpaper
 Choose Kitty Terminal Theme
 Choose Ghostty Terminal Theme
@@ -818,7 +816,7 @@ show_main_menu() {
   printf '%b\n' "[[ User Settings ]]\x00meta\x1fManage User Defaults Edit User Defaults Edit User Keybinds Edit User ENV variables Edit User Startup Apps overlay Edit User Window Rules overlay Edit User Layer Rules overlay Edit User Settings Edit User Decorations Edit User Animations Edit User Laptop Settings Edit User Monitor config Select Hyprview Layout"
   printf '%b\n' "[[ System Settings ]]\x00meta\x1fEdit System Default Keybinds Edit System Default Startup Apps Edit System Default Window Rules Edit System Default Layer Rules Edit System Default Settings"
   printf '%b\n' "[[ Toggle Options ]]\x00meta\x1fToggle Waybar Weather units C F Toggle Waybar Clock 12H 24H Toggle Game Mode"
-  printf '%b\n' "[[ Misc ]]\x00meta\x1fChange Starship Prompt Set SDDM Wallpaper Choose Kitty Terminal Theme Choose Ghostty Terminal Theme Choose Wlogout Theme Choose Wlogout Wallpaper Choose SwayNC Theme Arrange Monitors nwg-displays GTK Settings nwg-look QT Apps Settings qt6ct QT Apps Settings qt5ct Set Hyprlock Wallpaper Choose Hyprland Animations Choose Monitor Profiles Choose Rofi Themes Search for Keybinds Visual Search Settings Rainbow Borders Mode"
+  printf '%b\n' "[[ Misc ]]\x00meta\x1fSet SDDM Wallpaper Choose Kitty Terminal Theme Choose Ghostty Terminal Theme Choose Wlogout Theme Choose Wlogout Wallpaper Choose SwayNC Theme Arrange Monitors nwg-displays GTK Settings nwg-look QT Apps Settings qt6ct QT Apps Settings qt5ct Set Hyprlock Wallpaper Choose Hyprland Animations Choose Monitor Profiles Choose Rofi Themes Search for Keybinds Visual Search Settings Rainbow Borders Mode"
   printf '%s\n' "[ Quick Links]"
   printf '%s\n' "Glyph System Settings" "Glyph Preferences"
   printf '%s\n' "Manage User Defaults"
@@ -846,7 +844,6 @@ show_main_menu() {
   printf '%s\n' "Toggle Waybar Weather units [Current: $weather_label]"
   printf '%s\n' "Toggle Waybar Clock (12H/24H)"
   printf '%s\n' "Toggle Game Mode"
-  printf '%s\n' "Change Starship Prompt"
   printf '%s\n' "Set SDDM Wallpaper"
   printf '%s\n' "Choose Kitty Terminal Theme"
   printf '%s\n' "Choose Ghostty Terminal Theme"

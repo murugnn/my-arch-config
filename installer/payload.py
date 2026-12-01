@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from backend import hypr
 from backend.common import ROOT, command, config_home, data_home, xdg
-from backend.transaction import image
+from backend.transaction import image, snapshot
 
 CAPTURE = ROOT / "config/classic"
 SYSTEM_LINK_ROOT = Path("/usr/lib/systemd/user")
@@ -29,6 +29,51 @@ PERSONAL_HYPR = {
     "UserConfigs/user_startup.lua", "UserConfigs/user_decorations.lua", "UserConfigs/user_animations.lua",
     "UserConfigs/user_window_rules.lua", "UserConfigs/user_layer_rules.lua",
 }
+
+# A local choice or edit can still depend on a previously deployed library.
+PRUNED_COLLECTIONS = (
+    (("hypr/waybar/configs", "hypr/waybar/style"), ("hypr/waybar/config", "hypr/waybar/style.css")),
+    (("hypr/rofi/themes",), ("hypr/rofi/config.rasi",)),
+    (("hypr/animations",), ("hypr/UserConfigs/.current_animation", "hypr/UserConfigs/user_animations.lua")),
+    (("wlogout/themes",), ("wlogout/.current_theme", "wlogout/layout", "wlogout/style.css")),
+    (("kitty/kitty-themes", "hypr/UserConfigs/kitty-themes"), ("kitty/kitty.conf", "hypr/UserConfigs/kitty.conf")),
+    (("ghostty/themes",), ("ghostty/config",)),
+    (("Kvantum",), ("Kvantum/kvantum.kvconfig",)),
+    (("starship", "hypr/scripts/ChangeStarshipPrompt.sh", "hypr/rofi/config-starship.rasi"), ("starship.toml",)),
+    (("quickshell/GlobalStates.qml", "quickshell/modules", "quickshell/services"), ("quickshell/shell.qml",)),
+)
+
+
+def pruned_managed_files(changes, managed):
+    cfg = config_home()
+    previous = {Path(path): record for path, record in managed.items()}
+    retired = {}
+    for roots, selectors in PRUNED_COLLECTIONS:
+        collections = tuple(cfg / rel for rel in roots)
+        candidates = {path: record for path, record in previous.items() if path not in changes
+                      and any(path.is_relative_to(collection) for collection in collections)}
+        if not candidates:
+            continue
+        if any(path.parent.resolve() != path.parent or
+               (path.exists() and not (path.is_file() or path.is_symlink())) for path in candidates):
+            continue
+        local = False
+        for rel in selectors:
+            path = cfg / rel
+            if path.parent.resolve() != path.parent or (
+                    path.exists() and not (path.is_file() or path.is_symlink())):
+                local = True
+                break
+            before = snapshot(path)
+            if before is None or before == previous.get(path, {}).get("deployed") or before == changes.get(path):
+                continue
+            if "link" not in before or path.resolve() not in changes:
+                local = True
+                break
+        if local or any(snapshot(path) not in (None, record["deployed"]) for path, record in candidates.items()):
+            continue
+        retired.update({path: record["original"] for path, record in candidates.items()})
+    return retired
 
 
 def add_tree(changes, source, destination):

@@ -1,5 +1,6 @@
 """Install or restore one Glyph login theme without switching system services."""
 import argparse
+import json
 import os
 import pwd
 import re
@@ -59,8 +60,12 @@ def files(mode, root, greetd_user="greeter"):
         if font.suffix in (".ttf", ".otf", ".txt"):
             changes[root / "usr/share/fonts/cerelac-glyph" / font.name] = source(font)
     if mode == "sddm":
-        for part in ("Main.qml", "metadata.desktop", "theme.conf"):
-            changes[root / "usr/share/sddm/themes/cerelac-glyph" / part] = source(THEMES / mode / part)
+        theme = root / "usr/share/sddm/themes/cerelac-glyph"
+        fonts = root / "usr/share/fonts/cerelac-glyph"
+        for part in ("Main.qml", "VirtualKeyboard.qml", "metadata.desktop", "theme.conf"):
+            changes[theme / part] = source(THEMES / mode / part)
+        changes[theme / "fonts"] = {"link": os.path.relpath(fonts, theme),
+                                    "owner": [os.geteuid(), os.getegid()]}
         changes[root / "etc/sddm.conf.d/90-cerelac-glyph.conf"] = image(b"[Theme]\nCurrent=cerelac-glyph\n", 0o644)
         return changes
 
@@ -178,7 +183,7 @@ def main():
         print(f"Configure Glyph login mode {opts.mode}. Current login services keep their enablement.")
         if input("Apply system login files? [y/N] ").strip().lower() not in ("y", "yes"):
             return 0
-        packages = {"sddm": ("sddm", "qt6-svg"), "lock": ("greetd", "cage", "quickshell"),
+        packages = {"sddm": ("sddm", "qt6-svg", "qt6-virtualkeyboard"), "lock": ("greetd", "cage", "quickshell"),
                     "dial": ("greetd", "cage", "quickshell")}.get(opts.mode, ())
         if packages and subprocess.run(["pacman", "-Q", *packages], capture_output=True).returncode:
             subprocess.run(["sudo", "pacman", "-Syu", "--needed", *packages], check=True)

@@ -1,4 +1,3 @@
 mpvpaper
 gtk-engine-murrine
 gtk2
-pokemon-colorscripts-git

@@ -1,47 +1,59 @@
-# Configuration parity and verification
+# Personal configuration extraction
 
-The source was the maintainer's running Arch workstation with Hyprland 0.57.2. The audit read the live compositor, systemd user state, configuration trees, selected links, package inventories and named appearance settings. Private audit output is stored outside this repository.
+The source is the maintainer’s running Arch workstation. Git tag `checkpoint-before-personal-extraction-fe14b52` records the starting point. The live audit, hashes, IPC output and raw package data are kept outside the tracked files.
 
-## Captured state
+## Retained desktop
 
-- Hyprland keeps the Lua entry point and its original module order. The animation presets, curves, runtime split overrides, window rules, layouts, submaps and user startup scripts are included.
-- The running Glyph launcher, bar and notifications, and the overview, workspace, idle and lock configuration are captured. The user service state masks Waybar and SwayNC as on the workstation. Their layouts and themes remain in the payload for switching providers.
-- The Waybar links resolve to `configs/BOT-&-Left-SouthWest` and `style/Nothing.css`. The Hyprland Rofi link resolves to `themes/nothing.rasi`. The separate global Rofi configuration still selects the sidebar theme.
-- GTK keeps Dark in the GNOME interface preferences and Light in the GTK settings file and GTK4 stylesheet links, matching the workstation's existing split. Qt uses Kvantum Catppuccin Mocha Blue. The cursor is Bibata Modern Ice, icons are Flat Remix Blue Dark, and the captured Glyph palette is Rose Pine.
-- The Qt configuration retains its Tokyonight-Dark icon preference. That named icon theme was absent on the workstation, so the installed icon stack supplies its usual fallback.
-- The headless Hyprland verifier generated a 206-line shortcut cache. The live cache had 207 lines. The only line removed was `Super+Shift+C`, the experimental settings shortcut. The original `Super+Shift+E` menu, the `Super+Shift+K` keybinding viewer and the VirtualBox submap shortcuts are present.
-
-## Intentional differences
-
-| Area | Difference |
+| Area | Retained configuration |
 | --- | --- |
-| Private images and transient state | The desktop and lock wallpaper source files, generated wallpaper copies, wallpaper links, location caches and personal paths are excluded. The default is blank. Existing palette files are retained. The Glyph unread counter is reset. |
-| Portability | Rofi, Waybar and GTK4 selectors use relative links. The three active lock screen configurations refer to the local image using `$HOME`. The installer maps the captured `eDP-1` rule to an available connector when needed, using the original wildcard or explicit Virtual-1 mode as applicable. Existing compatible monitor overrides take precedence during migration. |
-| Empty wallpaper library | The original wallpaper selectors and random actions handle an empty library. The customization menu's Bash shebang is first and the GIF preview expansion is explicit. |
-| Host-only and archival files | Local backup trees, the first-start marker, generated caches, GTK bookmarks, and GTK theme files solely for Cinnamon are excluded. The original customization menu and operational options remain in the payload. |
-| Licenses and personal settings | Unlicensed wallpaper images and fonts with unverified redistribution rights are excluded. The Zsh file keeps the desktop prompt and aliases, omits local toolchain setup and supports the system Oh My Zsh installation. MIME associations for the captured browser, editor and file manager are included. |
-| Earlier repository work | Removed the added settings app, separate style profiles, generated template desktop, duplicate settings shortcut, and unused top-level GRUB and application copies. Prior Git history was retained. |
+| KoolDots | The split Lua entry point, original module order, current ML4W Dynamic animation override, monitor profiles, window and workspace rules, submaps, Rofi customization menu and generated keybinding viewer |
+| Glyph | Launcher, bar, notifications, quick panel, preferences, lock screen, idle integration, overview, power menu, clipboard, screenshot selector and Visual Search |
+| Waybar fallback | The saved `BOT-&-Left-SouthWest` layout, `Nothing.css`, shared module files, Wallust palette and the original Glyph/Waybar switcher |
+| Appearance | Hyprland Rofi’s `nothing.rasi`, global Rofi’s sidebar theme, the Nothing and default SwayNC and Wlogout presets, Kitty’s Monokai Classic and Wallust paths, Ghostty’s Catppuccin Mocha, Kvantum Mocha Blue, and both active Flat Remix GTK variants |
+| Login and shell | The workstation’s Nothing SDDM source and on-screen keyboard in the opt-in login helper, licensed fonts, the Oh My Zsh setup, and its Pokémon terminal greeting |
+| Services and dependencies | Audio and Bluetooth integration, network tray, wallpaper and palette generation, local wallpaper selection, capture tools and the existing hardware compatibility paths |
 
-Generate another source comparison from the workstation with `python3 -m backend.parity`. The report includes checksums and modes for regular files, link targets, active selectors, Lua module references and menu paths. Store output privately when it includes paths specific to the workstation.
+## Approved differences
 
-The comparison found 2,058 identical entries and 15 documented adaptations in the selected trees. All 139 Quickshell files matched. The 74 excluded Flat Remix entries belong to Cinnamon. Every examined Lua import and referenced Hyprland script resolved.
+- Removed the earlier Cerelac settings app and its **Super+Shift+C** shortcut from the package. The generated keybinding viewer has 207 entries, in the same order as the live cache after excluding this one approved entry.
+- Removed alternate Waybar layouts and styles, Rofi, Wlogout, Kitty, Ghostty and Kvantum choices, and alternate animation presets. The Starship library and its menu entry were removed because the workstation’s terminal starts with Oh My Zsh and has no saved Starship selection.
+- Removed the unused top-level Quickshell component copies. Glyph and both shortcut-driven overview configurations have their own entry points and component trees. The Wallust target for the shared Quickshell palette remains available. Removed the legacy capture helper superseded by Glyph Visual Search.
+- Kept private wallpapers and media paths out of the package. Blank defaults, local image import, empty-library checks, wallpaper portability fixes, reset notification state and relative theme symlinks are deliberate. The SDDM theme uses a portable, managed name and relative font links.
+- The live animation override, selected Waybar layout and stylesheet, selected Rofi file, and retained Glyph shell match by content. Palette values were refreshed from the workstation. Trailing whitespace in the generated Waybar palette was omitted. Glyph state retains the live preferences with the existing private media exceptions.
+- GTK4 is available with `./install.sh --gui`. Whiptail remains the default. An update backs up retired managed entries through the existing transaction. An edited library or locally selected alternative can retain its collection, and migration can preserve compatible personal overrides.
+
+## Measured changes
+
+Sizes are the sum of tracked file and symlink contents. Private audit data, Git history, VM disks and package caches are outside the measurement.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Tracked entries | 2,237 | 1,478 |
+| Checkout content | 55.8 MiB | 22.8 MiB |
+| Configuration entries | 1,397 | 637 |
+| Entries under `assets/` | 793 | 794 |
+| Script entries | 175 | 174 |
+| Bundled GTK theme variants | 2 | 2 |
+| Waybar layouts | 92 | 1 |
+| Waybar style files | 113 | 1 |
+| Rofi theme files | 24 | 1 |
+| Wlogout theme directories | 8 | 2 |
+| SwayNC theme directories | 2 | 2 |
+| Animation presets | 22 | 1 |
+| Kitty theme files across both lookup paths | 343 | 4 |
+| Required official packages | 105 | 104 |
+| Required AUR packages | 8 | 9 |
+| Optional packages | 13 | 12 |
+| Direct official package sizes | 1.21 GiB | 1.20 GiB |
+
+The package-size estimate uses Arch package metadata for the explicit official manifests. It excludes transitive dependencies and AUR packages. The prune removed 762 entries. Of those, 201 count as duplicate instances when each byte-identical group retains one representative for counting purposes. The other 561 are retired files. Starship and Python PyQuery were dropped from the required package list. Pokémon Colorscripts moved from optional to required to match the running terminal setup, and `diffutils` supplies the `cmp` command required by the animation and monitor-profile selectors.
 
 ## Verification
 
-The following checks use a TTY, headless validator, or programmatic callbacks.
+- The Lua entry point passed Hyprland’s headless verifier. The source comparison identified no new omissions outside the approved prune list. The packaged Waybar, Rofi and GTK selectors use valid relative links.
+- All 33 local tests passed. Bash and Lua syntax checks, the Qt 6 parser, and ShellCheck on the installation and Visual Search entry points also passed. A terminal test opened the real Whiptail review and cancelled at confirmation.
+- Tests cover review and cancellation, fresh deployment, migration, preserved local theme selections, repeat update, repair, backup, restore, uninstall and interruption recovery. GTK4 planning and apply callbacks use the same tested backend. The optional SDDM payload was tested for keyboard and font deployment and restoration.
+- In a serial-only QEMU guest built from a signed Arch bootstrap, the installer recovered an interrupted deployment and passed a fresh preview, fresh install, update, repair, backup, restore, and uninstall. The [pinned JaKooLit entry point and recognition script](https://github.com/JaKooLit/Hyprland-Dots/tree/c093e836764d62346390ba307c9163ca11d0229b/config/hypr) were used for a migration fixture. The restored entry point matched the original byte for byte.
+- Guest installs used `--skip-aur`. The Arch repositories listed all required official packages, and AUR metadata listed all nine required AUR packages. Desktop rendering, hardware-specific behavior and the GTK4 window await manual graphical verification.
 
-| Check | Result |
-| --- | --- |
-| Installer arguments and dry runs | Fresh previews build the package and file plan in an empty home without creating configuration or installation state. |
-| Terminal checklist | A pseudoterminal test selected an optional package with Space in Whiptail, verified it in the plan, and declined confirmation in an empty test home. |
-| Shell, Python, Lua and configuration | Installer ShellCheck, Bash and Zsh syntax checks, Python compilation, Lua compilation, Hyprland's configuration verifier and generated cache, Rofi's theme validator, executable permissions and symlink closure checks passed. |
-| Captured source lint | The captured shell and QML code retains upstream diagnostics such as word splitting, unqualified references and custom or context-dependent imports. Shell syntax passed. The QML check was static. |
-| Original customization menu | A command-stub test captured the output of the original menu script and its Misc submenu without opening Rofi. Both included the expected options. |
-| Unit and integration | Backend tests cover checklist review and cancellation, package resolution, helper bootstrap commands, fresh and repeated deployment, KoolDots and generic migration, preservation, repair, backup, restore, uninstall, interruption recovery and state detection. |
-| Isolated Arch deployment | A signed Arch bootstrap installed the official dependencies and bootstrapped yay-bin. The full TTY install finished with all eight required AUR packages and wrote the validated installation manifest. The disposable test disabled package debug and strip processing to expedite the Flat Remix icon build. |
-| Recovery and maintenance on Arch | A separate empty test home passed fresh configuration deployment with `--skip-aur`, repeated update, repair, backup, restore and uninstall. A cancelled package operation recovered its file journal. |
-| JaKooLit migration on Arch | Migrated the pinned `c093e836764d62346390ba307c9163ca11d0229b` configuration in a separate test home, then restored its original entry point byte for byte. |
-| Serial boot | The Arch installation ISO booted to its login prompt in a disposable QEMU instance using only its serial console. |
-| Graphical verification | Awaiting manual VirtualBox testing of desktop startup, bar, notifications, Rofi, the original menu, lock screen and animations. |
-
-See the [installation and recovery commands](../README.md).
+Run `python3 -m backend.parity` on the source workstation to compare file contents, modes and selectors. Keep the raw report private when it contains workstation paths. See the [installation and recovery commands](../README.md).
