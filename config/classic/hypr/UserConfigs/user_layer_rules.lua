@@ -56,11 +56,3 @@ apply_layer_rule({
   },
   no_anim = true,
 })
-
-apply_layer_rule({
-  name = "circle-to-search-no-anim",
-  match = {
-    namespace = "^circle-to-search$",
-  },
-  no_anim = true,
-})

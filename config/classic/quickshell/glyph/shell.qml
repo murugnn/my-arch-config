@@ -202,6 +202,7 @@ ShellRoot {
         target: "shot"
         function open(): void { shot.open(); }
         function openEdit(): void { shot.openEdit(); }
+        function openSearch(): void { shot.openSearch(); }
         function screen(delay: int): void { shot.captureScreen(delay); }
         function active(): void { shot.captureActive(); }
         function close(): void { shot.close(); }

@@ -39,6 +39,10 @@ Scope {
     property rect shotRect
     property bool shotRec: false
     property bool autoEdit: false
+    property bool searchMode: false
+    property bool searchToolbar: true
+    readonly property string visualSearch: (Quickshell.env("XDG_DATA_HOME")
+        || Quickshell.env("HOME") + "/.local/share") + "/cerelac-rice/scripts/circle-to-search/region-search"
     // record mode: the area and sound live in Theme.state, shared with quick settings → record and Ctrl+Alt+R
     readonly property bool recScreen: mode === 3 && Theme.state.recArea === 0
 
@@ -46,24 +50,65 @@ Scope {
         Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/Sounds.sh", "--screenshot"]);
     }
 
-    function open() {
-        autoEdit = false;
-        _openOverlay();
-    }
-    function openEdit() {
-        autoEdit = true;
-        _openOverlay();
-    }
-    function _openOverlay() {
-        if (aim.t > 0) return;
+    function open() { _openOverlay(false, false); }
+    function openEdit() { _openOverlay(false, true); }
+    function openSearch() { _openOverlay(true, false); }
+
+    function _openOverlay(search, edit) {
+        if (aim.shown || aim.t > 0 || freeze.running) return;
         const mon = Hyprland.focusedMonitor;
-        scr = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
+        const screen = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
+        if (!screen) return;
+        autoEdit = edit;
+        searchMode = search;
+        scr = screen;
         Hyprland.refreshToplevels();
         picker.unloadImage(frozenImg.source); // the canvas holds the frame in memory until we unload it
-        freeze.next = `${run}/glyph-frozen-${Date.now()}.ppm`; // ponytail: uncompressed ppm — grim 90 ms versus 450 for png
-        freeze.exec(["sh", "-c", 'rm -f "$3"/glyph-frozen-*; grim -t ppm -o "$1" "$2" && echo ok', "sh", scr.name, freeze.next, run]);
+        if (searchMode) {
+            frozen = "";
+            freeze.exec([visualSearch, "freeze", scr.name]);
+        } else {
+            const next = `${run}/glyph-frozen-${Date.now()}.ppm`;
+            freeze.exec(["sh", "-c", 'rm -f "$3"/glyph-frozen-*; grim -t ppm -o "$1" "$2" && printf "%s" "$2"', "sh", scr.name, next, run]);
+        }
     }
-    function close() { aim.shown = false; }
+
+    function releaseSearchFrame() {
+        const frame = frozen;
+        picker.unloadImage(frozenImg.source);
+        frozen = "";
+        return frame;
+    }
+
+    function close() {
+        if (searchMode) {
+            aim.snap = true;
+            if (freeze.running) freeze.running = false;
+            const frame = releaseSearchFrame();
+            if (frame) Quickshell.execDetached([visualSearch, "discard", frame]);
+        }
+        aim.shown = false;
+    }
+
+    function searchSelection(action) {
+        if (!searchMode || !aim.shown || drag.width <= 2 || drag.height <= 2 || frozenImg.status !== Image.Ready) return;
+        const r = drag;
+        const img = frozenImg.sourceSize;
+        const area = [r.x, r.y, r.width, r.height, img.width, img.height, stage.width, stage.height];
+        aim.snap = true;
+        aim.shown = false;
+        Quickshell.execDetached([visualSearch, "search", action, releaseSearchFrame(), ...area.map(String)]);
+    }
+
+    Timer {
+        interval: 300000
+        running: root.searchMode && aim.shown
+        onTriggered: root.close()
+    }
+
+    Component.onDestruction: {
+        if (searchMode && frozen) Quickshell.execDetached([visualSearch, "discard", frozen]);
+    }
 
     function captureScreen(delaySecs) {
         const mon = Hyprland.focusedMonitor;
@@ -119,6 +164,7 @@ Scope {
     }
 
     function fire() {
+        if (searchMode) return searchSelection("image");
         const r = !recScreen && sel.width > 2 && sel.height > 2 ? sel : Qt.rect(0, 0, stage.width, stage.height);
         const full = r.width === stage.width && r.height === stage.height;
         const s = Theme.s, w = Math.round(r.width * s), h = Math.round(r.height * s);
@@ -150,11 +196,12 @@ Scope {
 
     Process {
         id: freeze
-        property string next
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text.trim()) return;
-                root.frozen = freeze.next; // only now: the file is fully written
+                const [frame, toolbar] = text.trim().split("\n");
+                if (!frame) return;
+                root.frozen = frame; // only now: the file is fully written
+                root.searchToolbar = toolbar !== "false";
                 root.mode = 0;
                 root.drag = Qt.rect(0, 0, 0, 0);
                 const s = Theme.s;
@@ -217,6 +264,7 @@ Scope {
             Keys.onPressed: e => {
                 if (e.key === Qt.Key_Escape) root.close();
                 else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.fire();
+                else if (root.searchMode) return;
                 else if (e.key === Qt.Key_Space) root.mode = 1;
                 else if (e.key === Qt.Key_Tab) root.mode = (root.mode + 1) % 4;
                 else if (e.key === Qt.Key_Backtab) root.mode = (root.mode + 3) % 4;
@@ -293,7 +341,7 @@ Scope {
                         spacing: 10
                         // recording — an accent dot: the only «live» thing on screen
                         Rectangle { visible: root.mode === 3; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: Theme.accent }
-                        Lb { text: root.modes[root.mode]; color: Theme.fg }
+                        Lb { text: root.searchMode ? "visual search" : root.modes[root.mode]; color: Theme.fg }
                     }
                     Row {
                         anchors.right: parent.right
@@ -393,6 +441,7 @@ Scope {
                 spacing: 12
                 Pill {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !root.searchMode
                     spacing: 6
                     Repeater {
                         model: root.modes
@@ -409,6 +458,27 @@ Scope {
                         text: root.delay ? `${root.delays[root.delay]}s` : "timer"
                         on: root.delay > 0
                         onClicked: root.delay = (root.delay + 1) % 3
+                    }
+                }
+                Pill {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.searchMode && root.searchToolbar && root.drag.width > 2 && root.drag.height > 2
+                    spacing: 6
+                    Repeater {
+                        model: [
+                            { label: "search image", action: "image" },
+                            { label: "copy text", action: "ocr" },
+                            { label: "search text", action: "text" },
+                            { label: "translate", action: "translate" },
+                            { label: "copy image", action: "copy" },
+                            { label: "save", action: "save" }
+                        ]
+                        Chip {
+                            required property var modelData
+                            text: modelData.label
+                            on: modelData.action === "image"
+                            onClicked: root.searchSelection(modelData.action)
+                        }
                     }
                 }
                 // record only: what to record and which sound. Text on every chip, so the choice doesn't rest on colour
@@ -445,7 +515,8 @@ Scope {
                     pad: 22
                     spacing: 28
                     Repeater {
-                        model: root.mode !== 3 ? ["drag select", "space window", "tab mode", "t timer", "↵ capture", "esc cancel"]
+                        model: root.searchMode ? ["drag select", "↵ search image", "esc cancel"]
+                            : root.mode !== 3 ? ["drag select", "space window", "tab mode", "t timer", "↵ capture", "esc cancel"]
                             : [root.recScreen ? "click record" : "drag select", "f area", "a audio", "tab mode", "t timer", "↵ record", "esc cancel"]
                         Lb { required property string modelData; text: modelData; px: 10 }
                     }

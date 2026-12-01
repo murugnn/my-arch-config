@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import importlib.util
 import json
@@ -5,13 +6,14 @@ import os
 import shutil
 import stat
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import unquote, urlsplit
 
-from backend.common import read_json, state_home
+from backend.common import read_json, state_home, write_json
+from backend.transaction import snapshot
 from installer import main, payload
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -136,62 +138,64 @@ class SettingsAndUrlTests(unittest.TestCase):
 
 
 class SearchOcrAndPrivacyTests(unittest.TestCase):
-    def test_build_lens_html_uses_direct_endpoint_and_escapes(self):
-        doc = cts.build_lens_html("QUJDRA==", 120, 80, endpoint='https://lens.google.com/v3/upload?x="1"')
-        self.assertIn("https://lens.google.com/v3/upload", doc)
-        self.assertIn("&quot;1&quot;", doc)
-        self.assertIn('atob("QUJDRA==")', doc)
-        self.assertNotIn("imgur", doc.lower())
-        self.assertNotIn("0x0.st", doc.lower())
-
-    def test_visual_search_direct_and_offline_fallback(self):
+    def test_lens_page_submits_only_the_crop_without_visible_content(self):
         with tempfile.TemporaryDirectory() as tmp:
-            sdir = Path(tmp)
-            os.chmod(sdir, 0o700)
-            png = sdir / "crop.png"
-            png.write_bytes(b"fake-png-bytes")
+            crop = Path(tmp) / "selection.png"
+            crop.write_bytes(b"synthetic crop")
+            page = cts.lens_upload_page(crop)
+            self.assertEqual(stat.S_IMODE(page.stat().st_mode), 0o600)
+            document = page.read_text()
+            encoded = base64.b64encode(crop.read_bytes()).decode("ascii")
+            self.assertIn(f'atob("{encoded}")', document)
+            self.assertIn('method="post" enctype="multipart/form-data" hidden', document)
+            self.assertIn('name="encoded_image"', document)
+            self.assertIn('https://lens.google.com/v3/upload?ep=ccm', document)
+            self.assertIn('form.submit()', document)
+            self.assertNotRegex(document, r"<(h1|p|button|img)\b|setTimeout")
 
-            def fake_runner(cmd, **kwargs):
-                if cmd[0] == "magick" and cmd[1] == "identify":
-                    return subprocess.CompletedProcess(cmd, 0, stdout="100 80\n", stderr="")
-                if cmd[0] == "magick":
-                    Path(cmd[-1]).write_bytes(b"fake-jpeg-bytes")
-                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-
+    def test_visual_search_browser_handoff_and_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            session = Path(tmp)
+            crop = session / "selection.png"
+            crop.write_bytes(b"synthetic crop")
             opened = []
-            direct = cts.run_visual_search(
-                png,
-                settings=dict(cts.DEFAULT_SETTINGS),
-                session_dir=sdir,
-                probe_fn=lambda _: True,
-                open_fn=lambda target: opened.append(target) or True,
-                copy_fn=lambda _: True,
-                notify_fn=lambda *_: None,
-                runner=fake_runner,
-            )
-            self.assertTrue(direct["ok"])
-            self.assertEqual(direct["mode"], "direct_lens")
-            html_file = sdir / "lens-submit.html"
-            self.assertTrue(html_file.is_file())
-            self.assertEqual(stat.S_IMODE(html_file.stat().st_mode), 0o600)
-            self.assertEqual(opened[0], str(html_file))
+            copied = []
+            notices = []
 
-            opened.clear()
-            offline = cts.run_visual_search(
-                png,
-                settings=dict(cts.DEFAULT_SETTINGS),
-                session_dir=sdir,
-                probe_fn=lambda _: False,
-                open_fn=lambda target: opened.append(target) or True,
-                copy_fn=lambda _: True,
-                notify_fn=lambda *_: None,
-                runner=fake_runner,
+            def copy_image(path):
+                copied.append(path)
+                return True
+
+            def notify(title, message):
+                notices.append((title, message))
+
+            direct = cts.run_visual_search(
+                crop, session_dir=session, settings=dict(cts.DEFAULT_SETTINGS),
+                open_fn=lambda target: not opened.append(target), copy_fn=copy_image, notify_fn=notify,
             )
-            self.assertFalse(offline["ok"])
-            self.assertEqual(offline["mode"], "network_fallback")
-            self.assertTrue(offline["clipboard"])
-            self.assertEqual(opened[0], "https://lens.google.com/")
+            self.assertEqual(direct, {"ok": True, "mode": "browser_lens"})
+            self.assertFalse(copied)
+            self.assertFalse(notices)
+            url = urlsplit(opened.pop())
+            self.assertEqual(url.scheme, "file")
+            page = Path(unquote(url.path))
+            self.assertEqual(page.parent, session)
+            self.assertTrue(page.is_file())
+            self.assertEqual((session / ".keep-delay").read_text(), "60")
+
+            def open_with_failed_local_file(target):
+                opened.append(target)
+                return not target.startswith("file:")
+
+            fallback = cts.run_visual_search(
+                crop, session_dir=session, settings=dict(cts.DEFAULT_SETTINGS),
+                open_fn=open_with_failed_local_file, copy_fn=copy_image, notify_fn=notify,
+            )
+            self.assertEqual(fallback, {"ok": True, "mode": "manual_fallback"})
+            self.assertEqual(copied, [crop])
+            self.assertEqual(opened[-1], "https://images.google.com/")
+            self.assertFalse(Path(unquote(urlsplit(opened[0]).path)).exists())
+            self.assertIn("Upload a file", notices[-1][1])
 
     def test_ocr_missing_traineddata_and_success(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -265,16 +269,23 @@ class RepoAndInstallerIntegrationTests(unittest.TestCase):
         quick_settings = (REPO_ROOT / "config/classic/hypr/scripts/Kool_Quick_Settings.sh").read_text(encoding="utf-8")
         packages = (REPO_ROOT / "packages/desktop.txt").read_text(encoding="utf-8").splitlines()
 
-        self.assertIn('bind(\n  "SUPER SHIFT",\n  "X",\n  exec_cmd("$HOME/.config/hypr/scripts/CircleToSearch.sh"),\n  { description = "Circle to Search" }\n)', user_binds)
-        self.assertIn('"G"', sys_binds)
-        self.assertIn("GameMode.sh", sys_binds)
-        self.assertIn('namespace = "^circle-to-search$"', layer_rules)
-        self.assertIn("Circle to Search Settings", quick_settings)
+        self.assertIn(
+            'bind(\n  "SUPER SHIFT",\n  "X",\n  exec_cmd("$HOME/.config/hypr/scripts/CircleToSearch.sh"),'
+            '\n  { description = "Visual Search" }\n)', user_binds,
+        )
+        self.assertNotIn('unbind("SUPER SHIFT", "X")', user_binds)
+        self.assertIn('bind("SUPER SHIFT", "G", exec_cmd("$HOME/.config/hypr/scripts/GameMode.sh")', sys_binds)
+        self.assertNotIn('namespace = "^circle-to-search$"', layer_rules)
+        self.assertIn("Visual Search Settings", quick_settings)
+        for entry in ("shell.qml", "minimal.qml"):
+            glyph = REPO_ROOT / "config/classic/quickshell/glyph" / entry
+            self.assertIn("function openSearch(): void { shot.openSearch(); }", glyph.read_text())
         self.assertIn("tesseract", packages)
         self.assertIn("tesseract-data-eng", packages)
 
         for rel in (
             "scripts/circle-to-search/launch",
+            "scripts/circle-to-search/region-search",
             "scripts/circle-to-search/capture",
             "scripts/circle-to-search/crop",
             "scripts/circle-to-search/visual-search",
@@ -286,7 +297,7 @@ class RepoAndInstallerIntegrationTests(unittest.TestCase):
         ):
             self.assertTrue(os.access(REPO_ROOT / rel, os.X_OK), f"Expected executable bit on {rel}")
 
-    def test_installer_deploys_and_uninstalls_circle_to_search(self):
+    def test_installer_updates_recovers_and_uninstalls_visual_search(self):
         with contextlib.ExitStack() as stack:
             home = Path(stack.enter_context(tempfile.TemporaryDirectory()))
             stack.enter_context(patch.dict(os.environ, {
@@ -305,23 +316,45 @@ class RepoAndInstallerIntegrationTests(unittest.TestCase):
             stack.enter_context(patch("installer.main.payload.verify_config"))
             stack.enter_context(patch("installer.main.os.geteuid", return_value=os.getuid() or 1000))
 
-            args = main.parser().parse_args(["--fresh", "--yes", "--tui"])
-            plan = main.make_plan(args, env, read_json(manifest), manifest, journal)
-            main.execute(args, env, manifest, journal, reviewed=main.fingerprint(plan), log=lambda _: None)
+            def execute(mode):
+                args = main.parser().parse_args([mode, "--yes", "--tui"])
+                plan = main.make_plan(args, env, read_json(manifest), manifest, journal)
+                main.execute(args, env, manifest, journal, reviewed=main.fingerprint(plan), log=lambda _: None)
 
+            execute("--fresh")
+            env.update(existing=True, detectedRice="kooldots")
             cts_bin = home / ".local/bin/cerelac-circle-to-search"
             cts_launch = home / ".local/share/cerelac-rice/scripts/circle-to-search/launch"
-            qs_shell = home / ".config/quickshell/circle-to-search/shell.qml"
-            self.assertTrue(cts_launch.is_file())
-            self.assertEqual(cts_bin.resolve(), cts_launch.resolve())
-            self.assertTrue(os.access(cts_launch, os.X_OK))
-            self.assertTrue(qs_shell.is_file())
+            cts_region = cts_launch.with_name("region-search")
+            glyph_shot = home / ".config/quickshell/glyph/shot/Shot.qml"
+            legacy = home / ".config/quickshell/circle-to-search/shell.qml"
+            self.assertEqual(cts_bin.resolve(), cts_launch)
+            self.assertTrue(os.access(cts_region, os.X_OK))
+            self.assertIn("function searchSelection(action)", glyph_shot.read_text())
+            self.assertFalse(legacy.exists())
             self.assertTrue((home / ".config/hypr/scripts/CircleToSearch.sh").is_file())
             self.assertTrue((home / ".config/hypr/scripts/CircleToSearchSettings.sh").is_file())
 
-            uargs = main.parser().parse_args(["--uninstall", "--yes", "--tui"])
-            uplan = main.make_plan(uargs, {**env, "existing": True}, read_json(manifest), manifest, journal)
-            main.execute(uargs, {**env, "existing": True}, manifest, journal, reviewed=main.fingerprint(uplan), log=lambda _: None)
+            legacy.parent.mkdir()
+            legacy.write_text("// previously managed standalone overlay")
+            installed = read_json(manifest)
+            installed["files"][str(legacy)] = {"original": None, "deployed": snapshot(legacy), "mutable": False}
+            installed["files"].pop(str(cts_region))
+            cts_region.unlink()
+            write_json(manifest, installed)
+
+            execute("--update")
+            self.assertTrue(os.access(cts_region, os.X_OK))
+            self.assertFalse(legacy.exists())
+            self.assertNotIn(str(legacy), read_json(manifest)["files"])
+
+            execute("--restore")
+            self.assertEqual(legacy.read_text(), "// previously managed standalone overlay")
+            self.assertFalse(cts_region.exists())
+            execute("--update")
+            execute("--uninstall")
             self.assertFalse(cts_bin.exists() or cts_bin.is_symlink())
             self.assertFalse(cts_launch.exists())
-            self.assertFalse(qs_shell.exists())
+            self.assertFalse(cts_region.exists())
+            self.assertFalse(glyph_shot.exists())
+            self.assertFalse(legacy.exists())

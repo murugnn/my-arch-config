@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+umask 077
+
+self="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+helper="$self/cts.py"
+runtime="$(python3 "$helper" runtime-root)"
+session=""
+
+notify() {
+  command -v notify-send >/dev/null || return 0
+  notify-send -a "Visual Search" "$1" "$2" 2>/dev/null || true
+}
+
+fail() {
+  notify "Visual Search" "$1"
+  printf 'Visual Search: %s\n' "$1" >&2
+  exit 1
+}
+
+new_session() {
+  python3 "$helper" cleanup-stale >/dev/null
+  session="$(mktemp -d "$runtime/session-XXXXXXXX")"
+}
+
+use_frame() {
+  local frame="$1"
+  local directory="${frame%/*}"
+  if [[ "$frame" != "$directory/frame.ppm" || "${directory%/*}" != "$runtime" ||
+        "${directory##*/}" != session-* || ! -d "$directory" || -L "$directory" ||
+        ! -f "$frame" || -L "$frame" ]]; then
+    fail "The selection expired. Open Visual Search again."
+  fi
+  session="$directory"
+}
+
+cleanup() {
+  [[ -n "$session" ]] || return 0
+  local delay=""
+  if [[ -f "$session/.keep-delay" ]]; then
+    delay="$(<"$session/.keep-delay")"
+  fi
+  if [[ "$delay" =~ ^(60|120|300)$ && -s "$session/selection.png" ]]; then
+    rm -f -- "$session/frame.ppm" "$session/.keep-delay"
+    (sleep "$delay"; python3 "$helper" cleanup "$session") 9>&- </dev/null >/dev/null 2>&1 &
+  else
+    python3 "$helper" cleanup "$session" >/dev/null 2>&1 || true
+  fi
+}
+
+run_action() {
+  local action="$1"
+  local crop="$session/selection.png"
+  case "$action" in
+    image)
+      python3 "$helper" visual-search --image "$crop" --session-dir "$session" >/dev/null ||
+        fail "Could not complete visual search. Check your browser or connection."
+      ;;
+    ocr|text|translate)
+      local mode=copy
+      case "$action" in text) mode=search ;; translate) mode=translate ;; esac
+      local details
+      if ! details="$(python3 "$helper" ocr-action --image "$crop" --action "$mode" 2>&1)"; then
+        fail "${details:-Text recognition failed.}"
+      fi
+      ;;
+    copy)
+      timeout 5s wl-copy --type image/png <"$crop" || fail "Could not copy the image."
+      notify "Visual Search" "Selection copied to the clipboard."
+      ;;
+    save)
+      python3 "$helper" save "$crop" || fail "Could not save the selection."
+      ;;
+    *) fail "Unknown selection action." ;;
+  esac
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+case "${1:-}" in
+  freeze)
+    [[ "$#" == 2 && -n "$2" ]] || fail "No active display is available."
+    new_session
+    timeout --kill-after=1s 8s grim -t ppm -o "$2" "$session/frame.ppm" &&
+      [[ -s "$session/frame.ppm" ]] || fail "Could not freeze the active display."
+    toolbar="$(python3 "$helper" config-get | jq -r '.showToolbar')"
+    printf '%s\n%s\n' "$session/frame.ppm" "$toolbar"
+    session=""
+    ;;
+  discard)
+    [[ "$#" == 2 ]] || exit 2
+    [[ -f "$2" ]] || exit 0
+    use_frame "$2"
+    ;;
+  search)
+    [[ "$#" == 11 ]] || fail "Invalid selection geometry."
+    action="$2"
+    frame="$3"
+    shift 3
+    use_frame "$frame"
+    python3 "$helper" crop --src "$frame" --dst "$session/selection.png" \
+      --rx "$1" --ry "$2" --rw "$3" --rh "$4" --img-w "$5" --img-h "$6" \
+      --stage-w "$7" --stage-h "$8" --mode rectangle >/dev/null ||
+      fail "Could not crop the selected region."
+    rm -f -- "$frame"
+    run_action "$action"
+    ;;
+  pick)
+    for cmd in slurp grim flock timeout; do
+      command -v "$cmd" >/dev/null || fail "Missing $cmd."
+    done
+    exec 9>>"$runtime/overlay.lock"
+    flock -n 9 || exit 0
+    geometry="$(timeout 300s slurp)" || exit 0
+    [[ "$geometry" =~ ^-?[0-9]+,-?[0-9]+\ [1-9][0-9]*x[1-9][0-9]*$ ]] || exit 0
+    new_session
+    timeout --kill-after=1s 8s grim -g "$geometry" "$session/selection.png" &&
+      [[ -s "$session/selection.png" ]] || fail "Could not capture the selected region."
+    run_action image
+    ;;
+  *) exit 2 ;;
+esac

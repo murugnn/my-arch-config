@@ -201,9 +201,11 @@ def build_plan(args, env, installed):
     }
     release = data_home() / NAME
     retired_fonts = data_home() / "fonts/cerelac"
+    retired_search_overlay = config_home() / "quickshell/circle-to-search"
     for item, record in managed.items():
         path = Path(item)
-        if path not in changes and (path.is_relative_to(release) or path.is_relative_to(retired_fonts) or path in retired):
+        if path not in changes and (path.is_relative_to(release) or path.is_relative_to(retired_fonts)
+                                    or path.is_relative_to(retired_search_overlay) or path in retired):
             changes[path] = record["original"]
     permitted(changes)
     payload.verify_links({p: v for p, v in changes.items() if str(p) not in managed or v != managed[str(p)]["original"]})

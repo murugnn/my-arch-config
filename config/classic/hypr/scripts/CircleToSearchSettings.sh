@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Rofi configuration menu for Cerelac Circle to Search.
+# Rofi configuration menu for Cerelac Visual Search.
 
 set -euo pipefail
 
@@ -32,7 +32,7 @@ notify_msg() {
 
 cts_bin="$(resolve_cts || true)"
 if [[ -z "$cts_bin" ]]; then
-  notify_msg "Circle to Search" "Backend utility cts.py not found in $data_home/cerelac-rice/scripts/circle-to-search."
+  notify_msg "Visual Search" "Backend utility cts.py not found in $data_home/cerelac-rice/scripts/circle-to-search."
   exit 1
 fi
 
@@ -56,16 +56,11 @@ import sys
 out = subprocess.check_output([sys.executable, sys.argv[1], "config-get"], text=True)
 cfg = json.loads(out)
 for key in (
-    "selectionMode",
-    "autoSearch",
     "showToolbar",
     "searchProvider",
     "textSearchEngine",
     "ocrLanguage",
     "translateLanguage",
-    "outlineColor",
-    "backgroundDim",
-    "animationSpeed",
     "saveDirectory",
     "browserBehavior",
     "imageRetention",
@@ -82,10 +77,10 @@ set_setting() {
   local value="$2"
   local err=""
   if ! err="$(python3 "$cts_bin" config-set "$key" "$value" 2>&1 >/dev/null)"; then
-    notify_msg "Circle to Search" "Failed to update $key: $err"
+    notify_msg "Visual Search" "Failed to update $key: $err"
     return 1
   fi
-  notify_msg "Circle to Search" "$key set to $value"
+  notify_msg "Visual Search" "$key set to $value"
 }
 
 choose_from_list() {
@@ -120,16 +115,11 @@ main() {
     local menu choice
     menu=$(
       cat <<EOF
-Selection Mode [Current: ${cfg[selectionMode]}]
-Auto Visual Search [Current: ${cfg[autoSearch]}]
 Show Action Toolbar [Current: ${cfg[showToolbar]}]
 Visual Search Provider [Current: ${cfg[searchProvider]}]
 Text Search Engine [Current: ${cfg[textSearchEngine]}]
 OCR Language [Current: ${cfg[ocrLanguage]}]
 Translate Language [Current: ${cfg[translateLanguage]}]
-Outline Color [Current: ${cfg[outlineColor]}]
-Background Dim [Current: ${cfg[backgroundDim]}]
-Animation Speed [Current: ${cfg[animationSpeed]}]
 Save Directory [Current: ${cfg[saveDirectory]}]
 Browser Behavior [Current: ${cfg[browserBehavior]}]
 Image Retention [Current: ${cfg[imageRetention]}]
@@ -137,16 +127,10 @@ Reset All Defaults
 EOF
     )
 
-    choice="$(printf '%s\n' "$menu" | run_rofi "Circle to Search" "Configure selection, search, OCR, translation, and privacy" 10)" || exit 0
+    choice="$(printf '%s\n' "$menu" | run_rofi "Visual Search" "Configure search, OCR, translation, and privacy" 10)" || exit 0
     [[ -z "$choice" ]] && exit 0
 
     case "$choice" in
-    "Selection Mode"*)
-      choose_from_list "selectionMode" "Selection Mode" "${cfg[selectionMode]}" circle freehand rectangle
-      ;;
-    "Auto Visual Search"*)
-      choose_from_list "autoSearch" "Auto Visual Search" "${cfg[autoSearch]}" true false
-      ;;
     "Show Action Toolbar"*)
       choose_from_list "showToolbar" "Show Toolbar" "${cfg[showToolbar]}" true false
       ;;
@@ -157,8 +141,9 @@ EOF
       choose_from_list "textSearchEngine" "Text Engine" "${cfg[textSearchEngine]}" google duckduckgo bing brave
       ;;
     "OCR Language"*)
-      local picked
-      picked="$(printf '%s\n' eng eng+spa spa deu fra jpn chi_sim 'Custom code' | run_rofi "OCR Language" "Current: ${cfg[ocrLanguage]}" 8)" || continue
+      local picked languages
+      languages="$(python3 "$cts_bin" deps | jq -r '.tesseractLanguages[]')" || continue
+      picked="$(printf '%s\n' "$languages" 'Custom code' | run_rofi "OCR Language" "Current: ${cfg[ocrLanguage]}" 8)" || continue
       [[ -z "$picked" ]] && continue
       if [[ "$picked" == "Custom code" ]]; then
         prompt_custom_value "ocrLanguage" "OCR Language Code" "${cfg[ocrLanguage]}" "Tesseract language code (e.g. eng, deu+eng)"
@@ -176,22 +161,6 @@ EOF
         set_setting "translateLanguage" "$picked"
       fi
       ;;
-    "Outline Color"*)
-      local picked
-      picked="$(printf '%s\n' wallust '#7AA2F7' '#BB9AF7' '#7DCFFF' '#F7768E' 'Custom #RRGGBB' | run_rofi "Outline Color" "Current: ${cfg[outlineColor]}" 6)" || continue
-      [[ -z "$picked" ]] && continue
-      if [[ "$picked" == "Custom #RRGGBB" ]]; then
-        prompt_custom_value "outlineColor" "Outline Hex" "${cfg[outlineColor]}" "Enter #RRGGBB or #AARRGGBB"
-      else
-        set_setting "outlineColor" "$picked"
-      fi
-      ;;
-    "Background Dim"*)
-      choose_from_list "backgroundDim" "Background Dim" "${cfg[backgroundDim]}" 0.25 0.35 0.45 0.55 0.65 0.75
-      ;;
-    "Animation Speed"*)
-      choose_from_list "animationSpeed" "Animation Speed" "${cfg[animationSpeed]}" fast normal slow off
-      ;;
     "Save Directory"*)
       prompt_custom_value "saveDirectory" "Save Directory" "${cfg[saveDirectory]}" "Directory for saved region captures"
       ;;
@@ -199,19 +168,14 @@ EOF
       choose_from_list "browserBehavior" "Browser Behavior" "${cfg[browserBehavior]}" default clipboard_only
       ;;
     "Image Retention"*)
-      choose_from_list "imageRetention" "Image Retention" "${cfg[imageRetention]}" ephemeral retain_120s manual
+      choose_from_list "imageRetention" "Fallback Retention" "${cfg[imageRetention]} · ephemeral 60s, retain_120s 2m, manual 5m" ephemeral retain_120s manual
       ;;
     "Reset All Defaults")
-      set_setting "selectionMode" "circle"
-      set_setting "autoSearch" "true"
       set_setting "showToolbar" "true"
       set_setting "searchProvider" "google_lens"
       set_setting "textSearchEngine" "google"
       set_setting "ocrLanguage" "eng"
       set_setting "translateLanguage" "en"
-      set_setting "outlineColor" "wallust"
-      set_setting "backgroundDim" "0.45"
-      set_setting "animationSpeed" "normal"
       set_setting "saveDirectory" "~/Pictures/Screenshots/CircleToSearch"
       set_setting "browserBehavior" "default"
       set_setting "imageRetention" "ephemeral"
@@ -219,9 +183,5 @@ EOF
     esac
   done
 }
-
-if pidof rofi >/dev/null 2>&1; then
-  pkill rofi || true
-fi
 
 main

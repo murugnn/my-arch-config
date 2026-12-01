@@ -179,12 +179,11 @@ bind(
   { description = "Nothing Glyph wallpaper and effects picker" }
 )
 
-unbind("SUPER SHIFT", "X")
 bind(
   "SUPER SHIFT",
   "X",
   exec_cmd("$HOME/.config/hypr/scripts/CircleToSearch.sh"),
-  { description = "Circle to Search" }
+  { description = "Visual Search" }
 )
 
 -- VirtualBox keyboard passthrough

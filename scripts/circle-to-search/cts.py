@@ -10,11 +10,11 @@ from __future__ import annotations
 import argparse
 import base64
 import fcntl
-import html
 import json
 import math
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -27,7 +27,7 @@ from typing import Callable, Iterable, Sequence
 
 APP_NAME = "cerelac-circle-to-search"
 DEFAULT_LENS_UPLOAD_URL = "https://lens.google.com/v3/upload"
-DEFAULT_LENS_FALLBACK_URL = "https://lens.google.com/"
+DEFAULT_LENS_FALLBACK_URL = "https://images.google.com/"
 
 DEFAULT_SETTINGS: dict[str, object] = {
     "selectionMode": "circle",          # circle | freehand | rectangle
@@ -240,7 +240,9 @@ def cleanup_stale_sessions(max_age_seconds: int = 3600, root: Path | None = None
         return 0
     now = time.time()
     removed = 0
-    for child in base.iterdir():
+    for child in base.glob("session-*"):
+        if child.is_symlink() or not child.is_dir():
+            continue
         try:
             age = now - child.stat().st_mtime
         except OSError:
@@ -402,7 +404,7 @@ def crop_image(
         raise FileNotFoundError(f"Captured frame missing: {src}")
     dst.parent.mkdir(parents=True, exist_ok=True)
     cmd = build_magick_crop_command(src, dst, crop, mask_shape=mask_shape, flatten_white=flatten_white)
-    res = runner(cmd, check=False, capture_output=True, text=True)
+    res = runner(cmd, check=False, capture_output=True, text=True, timeout=12)
     if res.returncode != 0 or not dst.is_file() or dst.stat().st_size == 0:
         raise RuntimeError(res.stderr.strip() or "Image crop failed")
     os.chmod(dst, 0o600)
@@ -435,6 +437,13 @@ def normalize_ocr_text(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", collapsed).strip()
 
 
+def tessdata_flags(lang: str) -> list[str]:
+    bundled = Path(__file__).parent / "tessdata"
+    if all((bundled / f"{part}.traineddata").is_file() for part in lang.split("+")):
+        return ["--tessdata-dir", str(bundled)]
+    return []
+
+
 def detect_dependencies() -> dict[str, object]:
     binaries = {
         name: shutil.which(name)
@@ -445,6 +454,7 @@ def detect_dependencies() -> dict[str, object]:
         res = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True)
         if res.returncode == 0:
             langs = [line.strip() for line in res.stdout.splitlines()[1:] if line.strip()]
+    langs = sorted(set(langs) | {p.stem for p in (Path(__file__).parent / "tessdata").glob("*.traineddata")})
     return {
         "binaries": binaries,
         "tesseractLanguages": langs,
@@ -465,8 +475,8 @@ def run_ocr(
     if not shutil.which("tesseract"):
         return {"ok": False, "text": "", "error": "tesseract is not installed"}
 
-    # Check installed traineddata unless tests mock runner completely
-    langs_proc = runner(["tesseract", "--list-langs"], capture_output=True, text=True)
+    td = tessdata_flags(lang)
+    langs_proc = runner(["tesseract", *td, "--list-langs"], capture_output=True, text=True, timeout=5)
     if langs_proc.returncode == 0:
         available = {ln.strip() for ln in langs_proc.stdout.splitlines()[1:] if ln.strip()}
         for part in lang.split("+"):
@@ -478,165 +488,175 @@ def run_ocr(
         ["magick", str(image_path), "-background", "white", "-alpha", "remove", "-alpha", "off",
          "-colorspace", "Gray", "-filter", "Lanczos", "-resize", "200%", str(prep_path)],
         capture_output=True,
-        text=True,
+        text=True, timeout=12,
     )
     ocr_input = prep_path if prep.returncode == 0 and prep_path.is_file() else image_path
     try:
         res = runner(
-            ["tesseract", str(ocr_input), "stdout", "-l", lang, "--psm", "6", "--oem", "1"],
+            ["tesseract", str(ocr_input), "stdout", *td, "-l", lang, "--psm", "6", "--oem", "1"],
             capture_output=True,
-            text=True,
+            text=True, timeout=20,
         )
         if res.returncode != 0:
             return {"ok": False, "text": "", "error": res.stderr.strip() or "Tesseract OCR failed"}
         extracted = normalize_ocr_text(res.stdout)
-        if copy_to_clipboard and extracted and shutil.which("wl-copy"):
-            runner(["wl-copy"], input=extracted, text=True, capture_output=True)
+        if copy_to_clipboard and extracted:
+            if not shutil.which("wl-copy") or runner(
+                ["wl-copy"], input=extracted, text=True, capture_output=True, timeout=5
+            ).returncode:
+                return {"ok": False, "text": "", "error": "Could not copy text to the clipboard"}
         return {"ok": True, "text": extracted, "error": ""}
     finally:
         prep_path.unlink(missing_ok=True)
 
 
-def build_lens_html(jpeg_b64: str, width: int, height: int, endpoint: str = DEFAULT_LENS_UPLOAD_URL) -> str:
-    safe_b64 = re.sub(r"[^A-Za-z0-9+/=]", "", jpeg_b64)
-    safe_ep = html.escape(endpoint, quote=True)
-    return (
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-        "<title>Searching with Google Lens</title></head>"
-        "<body style=\"margin:0;display:flex;justify-content:center;align-items:center;"
-        "height:100vh;background:#111;color:#eee;font-family:sans-serif\">"
-        "<p>Submitting selected region to Google Lens...</p>"
-        f"<form id=\"cts\" method=\"POST\" enctype=\"multipart/form-data\" action=\"{safe_ep}\">"
-        f"<input type=\"hidden\" name=\"processed_image_dimensions\" value=\"{int(width)},{int(height)}\">"
-        "</form><script>"
-        f"const b=atob(\"{safe_b64}\");"
-        "const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);"
-        "const d=new DataTransfer();d.items.add(new File([a],\"selection.jpg\",{type:\"image/jpeg\"}));"
-        "const inp=document.createElement(\"input\");inp.type=\"file\";inp.name=\"encoded_image\";inp.files=d.files;"
-        "const f=document.getElementById(\"cts\");f.appendChild(inp);f.submit();"
-        "</script></body></html>\n"
-    )
+def lens_upload_page(image: Path) -> Path:
+    """Hand the crop to the browser for a same-session Lens form submission."""
+    payload = base64.b64encode(image.read_bytes()).decode("ascii")
+    nonce = secrets.token_urlsafe(18)
+    fd, filename = tempfile.mkstemp(prefix="lens-upload-", suffix=".html", dir=image.parent)
+    page = Path(filename)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(f'''<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'nonce-{nonce}';
+               form-action https://lens.google.com https://www.google.com https://consent.google.com; base-uri 'none'">
+<title>Google Lens</title>
+<form id="upload" method="post" enctype="multipart/form-data" hidden>
+    <input type="file" id="crop" name="encoded_image">
+</form>
+<script nonce="{nonce}">
+    if (!history.state?.submitted) {{
+        const image = atob("{payload}");
+        const bytes = new Uint8Array(image.length);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = image.charCodeAt(i);
+        const files = new DataTransfer();
+        files.items.add(new File([bytes], "selection.png", {{type: "image/png"}}));
+        document.getElementById("crop").files = files.files;
+        const form = document.getElementById("upload");
+        form.action = "{DEFAULT_LENS_UPLOAD_URL}?ep=ccm&s=&st=" + Date.now();
+        history.replaceState({{submitted: true}}, "");
+        form.submit();
+    }}
+</script>
+</html>
+''')
+    except BaseException:
+        page.unlink(missing_ok=True)
+        raise
+    return page
 
 
-def probe_endpoint(url: str = DEFAULT_LENS_UPLOAD_URL, runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
-    if not shutil.which("curl"):
-        return False
-    res = runner(
-        ["curl", "-fsSIL", "--max-time", "3", "-o", "/dev/null", url],
-        capture_output=True,
-        text=True,
-    )
-    return res.returncode == 0
-
-
-def open_in_default_browser(target: str, runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
+def open_in_default_browser(target: str) -> bool:
     if not shutil.which("xdg-open"):
         return False
-    res = runner(["xdg-open", target], capture_output=True, text=True)
-    return res.returncode == 0
+    try:
+        browser = subprocess.Popen(["xdg-open", target], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, start_new_session=True)
+        return browser.wait(timeout=0.5) == 0
+    except subprocess.TimeoutExpired:
+        return True
+    except OSError:
+        return False
 
 
-def copy_image_to_clipboard(image_path: Path, runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
+def copy_image_to_clipboard(image_path: Path, runner=subprocess.run) -> bool:
     if not image_path.is_file() or not shutil.which("wl-copy"):
         return False
-    data = image_path.read_bytes()
-    res = runner(["wl-copy", "--type", "image/png"], input=data, capture_output=True)
-    return res.returncode == 0
+    with image_path.open("rb") as image:
+        return runner(["wl-copy", "--type", "image/png"], stdin=image, stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL, timeout=5).returncode == 0
 
 
-def notify(title: str, body: str, runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> None:
+def notify(title: str, body: str, runner=subprocess.run) -> None:
     if shutil.which("notify-send"):
-        runner(["notify-send", "-a", "Circle to Search", title, body], capture_output=True, text=True)
+        try:
+            runner(["notify-send", "-a", "Visual Search", title, body], capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def run_visual_search(
-    cropped_png: Path,
-    *,
-    settings: dict[str, object] | None = None,
-    session_dir: Path | None = None,
-    probe_fn: Callable[[str], bool] | None = None,
-    open_fn: Callable[[str], bool] | None = None,
-    copy_fn: Callable[[Path], bool] | None = None,
-    notify_fn: Callable[[str, str], None] | None = None,
-    runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+    cropped_png: Path, *, settings=None, session_dir=None,
+    open_fn=None, copy_fn=None, notify_fn=None, runner=subprocess.run,
 ) -> dict[str, object]:
-    """Copy cropped image to clipboard and submit directly to Google Lens with graceful fallback."""
     cfg = settings or load_settings()
     if not cropped_png.is_file():
         return {"ok": False, "mode": "error", "error": "Selected image file missing"}
+    do_copy = copy_fn or (lambda path: copy_image_to_clipboard(path, runner))
+    do_open = open_fn or open_in_default_browser
+    do_notify = notify_fn or (lambda title, body: notify(title, body, runner))
+    if cfg["browserBehavior"] == "clipboard_only":
+        copied = do_copy(cropped_png)
+        do_notify("Visual Search", "Selection copied." if copied else "Could not copy the selection.")
+        return {"ok": copied, "mode": "clipboard_only",
+                "error": "" if copied else "Could not copy the selection"}
 
-    work_dir = session_dir or cropped_png.parent
-    do_copy = copy_fn or (lambda p: copy_image_to_clipboard(p, runner=runner))
-    do_probe = probe_fn or (lambda u: probe_endpoint(u, runner=runner))
-    do_open = open_fn or (lambda t: open_in_default_browser(t, runner=runner))
-    do_notify = notify_fn or (lambda title, body: notify(title, body, runner=runner))
+    provider = str(cfg["searchProvider"])
+    delay = {"ephemeral": 60, "retain_120s": 120, "manual": 300}[cfg["imageRetention"]]
+    retained = session_dir is not None and cropped_png.parent == session_dir
+    if retained:
+        (session_dir / ".keep-delay").write_text(str(delay), encoding="utf-8")
 
-    copied = do_copy(cropped_png)
-    provider = str(cfg.get("searchProvider", "google_lens"))
-    browser_mode = str(cfg.get("browserBehavior", "default"))
-    retention = str(cfg.get("imageRetention", "ephemeral"))
+    if provider == "google_lens" and retained:
+        page = None
+        try:
+            page = lens_upload_page(cropped_png)
+            if do_open(page.resolve().as_uri()):
+                return {"ok": True, "mode": "browser_lens"}
+        except (OSError, ValueError):
+            pass
+        if page is not None:
+            page.unlink(missing_ok=True)
 
-    if browser_mode == "clipboard_only":
-        do_notify("Copied selection", "Browser disabled in settings; image stays in clipboard.")
-        return {"ok": True, "mode": "clipboard_only", "clipboard": copied, "url": None}
-
-    fallback_url = IMAGE_PROVIDER_FALLBACK_URLS.get(provider, DEFAULT_LENS_FALLBACK_URL)
-    if provider != "google_lens":
-        opened = do_open(fallback_url)
-        msg = "Image copied to clipboard. Paste (Ctrl+V) in browser to search." if copied else "Open browser manually to upload selection."
-        do_notify("Visual Search", msg)
-        return {"ok": opened, "mode": "manual_fallback", "clipboard": copied, "url": fallback_url}
-
-    jpg_path = work_dir / "lens-upload.jpg"
-    html_path = work_dir / "lens-submit.html"
-    conv = runner(
-        ["magick", str(cropped_png), "-resize", "1200x1200>", "-strip", "-quality", "88", str(jpg_path)],
-        capture_output=True,
-        text=True,
-    )
-    if conv.returncode != 0 or not jpg_path.is_file():
-        opened = do_open(fallback_url)
-        do_notify("Google Lens fallback", "Copied image to clipboard. Paste (Ctrl+V) on lens.google.com.")
-        return {"ok": False, "mode": "fallback_crop_failed", "clipboard": copied, "url": fallback_url}
-
-    dim_res = runner(["magick", "identify", "-format", "%w %h", str(jpg_path)], capture_output=True, text=True)
-    w, h = 1200, 1200
-    if dim_res.returncode == 0:
-        parts = dim_res.stdout.strip().split()
-        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-            w, h = int(parts[0]), int(parts[1])
-
-    reachable = do_probe(DEFAULT_LENS_UPLOAD_URL)
-    if not reachable:
-        jpg_path.unlink(missing_ok=True)
-        opened = do_open(fallback_url)
-        notice = "Google Lens unreachable. Copied image to clipboard; paste (Ctrl+V) in browser if online."
-        if retention == "retain_120s":
-            notice += " Cropped PNG retained briefly (120s) for manual upload."
-        do_notify("Google Lens fallback", notice)
-        return {"ok": False, "mode": "network_fallback", "clipboard": copied, "url": fallback_url}
-
-    b64 = base64.b64encode(jpg_path.read_bytes()).decode("ascii")
-    html_text = build_lens_html(b64, w, h)
-    html_fd = os.open(html_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-    with os.fdopen(html_fd, "w", encoding="utf-8") as handle:
-        handle.write(html_text)
-    os.chmod(jpg_path, 0o600)
-
-    opened = do_open(str(html_path))
+    try:
+        copied = do_copy(cropped_png)
+    except (OSError, subprocess.TimeoutExpired):
+        copied = False
+    fallback = IMAGE_PROVIDER_FALLBACK_URLS[provider]
+    opened = do_open(fallback)
+    guide = f"Upload {cropped_png} within {delay} seconds." if retained else f"Upload {cropped_png} manually."
+    if provider == "google_lens":
+        guide = "Choose Search by image, then Upload a file. " + guide
+    if copied:
+        guide = "Selection copied. Paste it in the browser if supported. " + guide
     if not opened:
-        html_path.unlink(missing_ok=True)
-        fallback_opened = do_open(fallback_url)
-        do_notify("Google Lens fallback", "Default browser open failed. Selection copied to clipboard.")
-        return {"ok": False, "mode": "browser_fallback", "clipboard": copied, "url": fallback_url, "fallbackOpened": fallback_opened}
+        guide = f"Open {fallback} when available. " + guide
+    do_notify("Manual visual search", guide)
+    return {"ok": opened or copied, "mode": "manual_fallback"}
 
-    return {
-        "ok": True,
-        "mode": "direct_lens",
-        "clipboard": copied,
-        "htmlPath": str(html_path),
-        "retention": retention,
-    }
+
+def ocr_action(image: Path, action: str) -> bool:
+    cfg = load_settings()
+    copy = action == "copy" or cfg["browserBehavior"] == "clipboard_only"
+    result = run_ocr(image, str(cfg["ocrLanguage"]), copy_to_clipboard=copy)
+    text = result["text"]
+    if not result["ok"] or not text:
+        print(str(result.get("error") or "No text detected in this selection."), file=sys.stderr)
+        return False
+    if copy:
+        notify("Visual Search", "Text copied to the clipboard.")
+        return True
+    target = (build_translate_url(text, str(cfg["translateLanguage"])) if action == "translate"
+              else build_text_search_url(text, str(cfg["textSearchEngine"])))
+    if not open_in_default_browser(target):
+        print("Could not open the default browser.", file=sys.stderr)
+        return False
+    return True
+
+
+def save_image(image: Path) -> Path:
+    folder = Path(str(load_settings()["saveDirectory"])).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=time.strftime("CTS_%Y-%m-%d_%H-%M-%S_"), suffix=".png", dir=folder)
+    with os.fdopen(fd, "wb") as dest, image.open("rb") as source:
+        shutil.copyfileobj(source, dest)
+    return Path(name)
 
 
 def cli(argv: Sequence[str] | None = None) -> int:
@@ -671,6 +691,12 @@ def cli(argv: Sequence[str] | None = None) -> int:
     ocr_p.add_argument("--lang", default=None)
     ocr_p.add_argument("--no-copy", action="store_true")
 
+    action_p = sub.add_parser("ocr-action")
+    action_p.add_argument("--image", required=True, type=Path)
+    action_p.add_argument("--action", choices=("copy", "search", "translate"), required=True)
+    save_p = sub.add_parser("save")
+    save_p.add_argument("image", type=Path)
+    sub.add_parser("runtime-root")
     lens_p = sub.add_parser("visual-search")
     lens_p.add_argument("--image", required=True, type=Path)
     lens_p.add_argument("--session-dir", type=Path, default=None)
@@ -713,24 +739,17 @@ def cli(argv: Sequence[str] | None = None) -> int:
         result = run_ocr(args.image, lang=lang, copy_to_clipboard=not args.no_copy)
         print(json.dumps(result))
         return 0 if result["ok"] else 1
+    if args.cmd == "runtime-root":
+        print(private_runtime_root())
+        return 0
+    if args.cmd == "ocr-action":
+        return 0 if ocr_action(args.image, args.action) else 1
+    if args.cmd == "save":
+        name = save_image(args.image)
+        notify("Visual Search", f"Saved {name}")
+        return 0
     if args.cmd == "visual-search":
-        cfg = load_settings()
-        result = run_visual_search(args.image, settings=cfg, session_dir=args.session_dir)
-        sdir = args.session_dir or args.image.parent
-        retention = str(cfg.get("imageRetention", "ephemeral"))
-        if sdir.is_dir():
-            if result.get("mode") == "direct_lens":
-                # Allow default browser time to read the local HTML form before private dir removal
-                delay = "120" if retention == "retain_120s" else "15"
-                if retention == "manual":
-                    (sdir / ".keep-manual").touch()
-                else:
-                    (sdir / ".keep-delay").write_text(delay, encoding="utf-8")
-            elif not result.get("ok") and retention in ("retain_120s", "manual"):
-                if retention == "manual":
-                    (sdir / ".keep-manual").touch()
-                else:
-                    (sdir / ".keep-delay").write_text("120", encoding="utf-8")
+        result = run_visual_search(args.image, session_dir=args.session_dir)
         print(json.dumps(result))
         return 0 if result["ok"] else 1
     if args.cmd == "cleanup-stale":
@@ -750,4 +769,9 @@ def cli(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(cli())
+    try:
+        raise SystemExit(cli())
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        reason = "The operation timed out." if isinstance(error, subprocess.TimeoutExpired) else str(error)
+        print(reason, file=sys.stderr)
+        raise SystemExit(1)
