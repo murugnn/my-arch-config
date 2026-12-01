@@ -49,7 +49,7 @@ Singleton {
         leave.stop();
         const s = Theme.state;
         if (s.autoGame === false || root.on) return;
-        s.gameAuto = { game: Rules.store.game, dnd: s.dnd };
+        s.gameAuto = Rules.store.gameDnd ? { game: Rules.store.game, dnd: s.dnd } : { game: Rules.store.game };
         Rules.store.game = true;
         if (Rules.store.gameDnd) s.dnd = true;
     }
@@ -58,6 +58,6 @@ Singleton {
         if (!was) return;
         s.gameAuto = null;
         Rules.store.game = was.game;
-        s.dnd = was.dnd;
+        if (was.dnd !== undefined) s.dnd = was.dnd;
     }
 }

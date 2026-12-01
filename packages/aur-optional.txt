@@ -1,3 +1,0 @@
-mpvpaper
-gtk-engine-murrine
-gtk2

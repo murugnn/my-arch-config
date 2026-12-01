@@ -695,7 +695,7 @@ PanelWindow {
             Opt {
                 title: "Theme"
                 hint: "Dark or light background."
-                about: "Light swaps black for white across the shell, the terminal and apps that follow it."
+                about: "Light switches Glyph to a pale palette. Apps configured to use Glyph's palette follow it."
                 value: Theme.light ? "light" : "dark"
                 preview: tint.desk
                 Pick { opts: ["dark", "light"]; cur: Theme.light ? 1 : 0; onPicked: i => Theme.setLight(i === 1) }
@@ -1024,8 +1024,8 @@ PanelWindow {
             }
             Opt {
                 title: "Popup hold time"
-                hint: "Seconds an island notification stays visible (0 waits until dismissed)."
-                about: "Controls how long notification banners stay open in the top island before sliding away. Hovering pauses the timer; 0 keeps them until clicked."
+                hint: "Default banner duration in seconds. Set 0 to keep it open."
+                about: "Apps can supply their own timeout. Hovering keeps a banner open. Click or swipe a banner to close it."
                 value: ntime.v === 0 ? "manual" : `${ntime.v} s`
                 Dial { id: ntime; size: 72; from: 0; to: 15; value: root.r.noteTime; text: ntime.v === 0 ? "∞" : `${Math.round(v)}s`; onMoved: v => root.r.noteTime = v }
             }

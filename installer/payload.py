@@ -36,11 +36,21 @@ PRUNED_COLLECTIONS = (
     (("hypr/rofi/themes",), ("hypr/rofi/config.rasi",)),
     (("hypr/animations",), ("hypr/UserConfigs/.current_animation", "hypr/UserConfigs/user_animations.lua")),
     (("wlogout/themes",), ("wlogout/.current_theme", "wlogout/layout", "wlogout/style.css")),
+    (("swaync/themes",), ("swaync/.current_theme", "swaync/config.json", "swaync/style.css")),
     (("kitty/kitty-themes", "hypr/UserConfigs/kitty-themes"), ("kitty/kitty.conf", "hypr/UserConfigs/kitty.conf")),
     (("ghostty/themes",), ("ghostty/config",)),
     (("Kvantum",), ("Kvantum/kvantum.kvconfig",)),
     (("starship", "hypr/scripts/ChangeStarshipPrompt.sh", "hypr/rofi/config-starship.rasi"), ("starship.toml",)),
     (("quickshell/GlobalStates.qml", "quickshell/modules", "quickshell/services"), ("quickshell/shell.qml",)),
+    (("nwg-dock-hyprland", "hypr/scripts/Dock.sh", "hypr/wallust/templates/colors-nwg-dock.css"),
+     ("hypr/configs/system_keybinds.lua",)),
+    (("hypr/hyprlock-1080p.conf", "hypr/hyprlock-1080p-default.conf", "hypr/hyprlock-2k.conf",
+      "hypr/hyprlock-2k-default.conf", "hypr/hyprlock-default.conf", "hypr/hyprlock-nothing.conf",
+      "hypr/hyprlock-nothing-dial.conf", "hypr/hyprlock-nothing-dial.png"), ("hypr/hyprlock.conf",)),
+    (("hypr/rofi/0-shared-fonts.rasi", "hypr/rofi/00-terminal.rasi", "hypr/rofi/config-emacs-keybinds.rasi",
+      "hypr/rofi/dwm-config-horiz.rasi", "hypr/rofi/dwm-config-vert.rasi",
+      "hypr/rofi/dwm-dmenu-horiz.rasi", "hypr/rofi/dwm-dmenu-vert.rasi",
+      "hypr/scripts/rofi-emacs-keybinds", "hypr/scripts/debian-fix-version.sh"), ()),
 )
 
 
@@ -141,8 +151,11 @@ def files(env, args):
             changes[home / f".{source.name}"] = image(source.read_bytes(), 0o644)
         elif source.name == "mimeapps.list":
             data = source.read_bytes()
-            if args.skip_aur and "zen-browser-bin" not in args.optional:
-                data = b"\n".join(line for line in data.split(b"\n") if b"zen.desktop" not in line)
+            if args.skip_aur:
+                omitted = [desktop for package, desktop in (
+                    ("zen-browser-bin", b"zen.desktop"), ("clash-verge-rev-bin", b"Clash Verge.desktop"),
+                ) if package not in args.optional]
+                data = b"\n".join(line for line in data.split(b"\n") if not any(name in line for name in omitted))
             changes[cfg / source.name] = image(data, 0o644)
         elif source.is_dir():
             add_tree(changes, source, cfg / source.name)
@@ -166,6 +179,8 @@ def files(env, args):
         changes[target] = image(path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
     for name in ("LICENSE", "CREDITS.md"):
         changes[data_home() / "cerelac-rice" / name] = image((ROOT / name).read_bytes(), 0o644)
+    checkout = xdg("XDG_STATE_HOME", ".local/state") / "cerelac-rice/checkout"
+    changes[checkout] = image((str(ROOT) + "\n").encode(), 0o600)
 
     # Keep native geometry, scale and workspace rules. Rebind just the captured
     # connector on a target with a different output and no preserved overrides.

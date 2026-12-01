@@ -79,8 +79,8 @@ Sheet {
     }
     Opt {
         title: "Popup duration"
-        hint: "Seconds an island banner stays open (0 waits until dismissed)."
-        about: "Applies when the sending app does not specify its own timeout. Hovering over a card pauses the countdown; zero keeps popups until clicked or swiped away."
+        hint: "Default banner duration in seconds. Set 0 to keep it open."
+        about: "An app can supply its own timeout. Hovering keeps the banner open. Click or swipe a banner to close it."
         value: nt.v === 0 ? "manual" : `${Math.round(nt.v)} s`
         preview: root.bannerPreview
         Dial {

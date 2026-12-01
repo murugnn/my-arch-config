@@ -315,7 +315,7 @@ Singleton {
         st.manageWorkspaceStyle = true;
         hypr(`glyph_ws_limit = ${st.wsCount}; glyph_ws_wrap = ${st.wsWrap}; `
            + `hl.config({ decoration = { blur = { special = ${st.wsBlurSpecial} } } }); `
-           + `hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "standard", style = "${st.wsAnim}" })`);
+           + `hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "default", style = "${st.wsAnim}" })`);
     }
 
     function apply() {

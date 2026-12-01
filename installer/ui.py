@@ -17,17 +17,7 @@ OPERATIONS = {
 INSTALL_MODES = {"fresh", "migrate", "update", "repair"}
 COMPONENTS = {
     "sddm": "SDDM login manager",
-    "blueman": "Bluetooth manager",
-    "mpv": "MPV media player",
-    "yt-dlp": "Video downloader",
-    "mpvpaper": "Video wallpaper support",
-    "power-profiles-daemon": "Power profiles",
-    "ddcutil": "External monitor brightness",
-    "gpu-screen-recorder": "GPU Screen Recorder",
-    "nwg-dock-hyprland": "Optional dock",
     "gtk4": "GTK 4 libraries",
-    "gtk2": "Legacy GTK 2 libraries",
-    "gtk-engine-murrine": "GTK 2 Murrine theme engine",
 }
 
 

@@ -41,6 +41,14 @@ case "$TARGET" in
     ARG3="FIREWALL"
     FALLBACK_SCRIPT=""
     ;;
+  clip|--clip)
+    TARGET="clip"
+    FALLBACK_SCRIPT="$SCRIPTSDIR/ClipManager.sh"
+    ;;
+  charms|--charms)
+    TARGET="charms"
+    FALLBACK_SCRIPT="$SCRIPTSDIR/RofiEmoji.sh"
+    ;;
   cal|--cal)
     TARGET="cal"
     FALLBACK_SCRIPT=""

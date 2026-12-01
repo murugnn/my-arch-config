@@ -14,7 +14,7 @@ fi
 exec 9>"$RUNTIME_DIR/cerelac-lock.lock"
 flock -n 9 || exit 0
 export CERELAC_LOCK_WALLPAPER="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/wallpaper_effects/.hyprlock_current"
-HYPRLOCK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprlock-2k.conf"
+HYPRLOCK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprlock.conf"
 
 # Guard against concurrent lock attempts
 if pgrep -u "${UID}" -f "quickshell/glyph/lock\.qml" >/dev/null 2>&1 || pgrep -u "${UID}" -x hyprlock >/dev/null 2>&1; then

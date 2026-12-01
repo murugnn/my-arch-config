@@ -52,7 +52,7 @@ local apply_layer_rule = user_layer_rules_helper.apply_layer_rule
 apply_layer_rule({
   name = "glyph-layers-no-anim",
   match = {
-    namespace = "^glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|prefs|hot|cal|wall|back|system|agent|overview)$",
+    namespace = "^glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|prefs|hot|cal|wall|back|system|agent|overview|keybinds)$",
   },
   no_anim = true,
 })

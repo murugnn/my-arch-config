@@ -2,48 +2,48 @@
  /* wallust template - colors-rofi */
 
 * {
-active-background: #606060;
-active-foreground: #F2F2F2;
-normal-background: #101010;
-normal-foreground: #F2F2F2;
-urgent-background: #6F6F6F;
-urgent-foreground: #F2F2F2;
+active-background: #494949;
+active-foreground: #F6F6F6;
+normal-background: #111111;
+normal-foreground: #F6F6F6;
+urgent-background: #BABABA;
+urgent-foreground: #F6F6F6;
 
-alternate-active-background: #5D5D5D;
-alternate-active-foreground: #F2F2F2;
-alternate-normal-background: #101010;
-alternate-normal-foreground: #F2F2F2;
-alternate-urgent-background: #101010;
-alternate-urgent-foreground: #F2F2F2;
+alternate-active-background: #272727;
+alternate-active-foreground: #F6F6F6;
+alternate-normal-background: #111111;
+alternate-normal-foreground: #F6F6F6;
+alternate-urgent-background: #111111;
+alternate-urgent-foreground: #F6F6F6;
 
-selected-active-background: #6F6F6F;
-selected-active-foreground: #F2F2F2;
-selected-normal-background: #6F6F6F;
-selected-normal-foreground: #F2F2F2;
-selected-urgent-background: #6F6F6F;
-selected-urgent-foreground: #F2F2F2;
+selected-active-background: #BABABA;
+selected-active-foreground: #F6F6F6;
+selected-normal-background: #BABABA;
+selected-normal-foreground: #F6F6F6;
+selected-urgent-background: #BABABA;
+selected-urgent-foreground: #F6F6F6;
 
-background-color: #101010;
+background-color: #111111;
 background: rgba(0,0,0,0.7);
-foreground: #F2F2F2;
-border-color: #606060;
+foreground: #F6F6F6;
+border-color: #494949;
 
 color0: #393939;
-color1: #171717;
-color2: #363636;
-color3: #464646;
-color4: #484848;
-color5: #535353;
-color6: #A4A4A4;
-color7: #E5E5E5;
-color8: #A0A0A0;
-color9: #1E1E1E;
-color10: #484848;
-color11: #5D5D5D;
-color12: #606060;
-color13: #6F6F6F;
-color14: #DBDBDB;
-color15: #E5E5E5;
+color1: #151515;
+color2: #161616;
+color3: #1D1D1D;
+color4: #373737;
+color5: #8C8C8C;
+color6: #ADADAD;
+color7: #EAEAEA;
+color8: #A4A4A4;
+color9: #1B1B1B;
+color10: #1D1D1D;
+color11: #272727;
+color12: #494949;
+color13: #BABABA;
+color14: #E7E7E7;
+color15: #EAEAEA;
 
 
 }

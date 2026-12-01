@@ -25,10 +25,10 @@
     "corners": 65,
     "deck": [
         "clock",
-        "weather",
         "perf",
         "net",
-        "media"
+        "media",
+        "weather"
     ],
     "deckHover": true,
     "dnd": false,
@@ -53,7 +53,7 @@
     "matchSeed": 0,
     "matchStyle": 0,
     "name": "",
-    "orb": true,
+    "orb": false,
     "paint": "wall",
     "paintAt": 0,
     "paintSat": 100,
@@ -82,8 +82,8 @@
     "wallDir": "",
     "wallGlass": false,
     "wallLook": 3,
-    "wallPitch": 6,
-    "wallPulse": false,
+    "wallPitch": 7,
+    "wallPulse": true,
     "wallRib": 62,
     "welcomed": false,
     "widgetAt": {},

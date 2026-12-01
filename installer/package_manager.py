@@ -8,12 +8,25 @@ from pathlib import Path
 from backend.common import ROOT, command
 
 
+POWER_SERVICES = ("tlp.service", "tlp-pd.service")
+
+
 def names(filename):
     return (ROOT / "packages" / filename).read_text().split()
 
 
 def inventory():
     return command("pacman", "-Q", timeout=20).stdout.splitlines()
+
+
+def pending_power_services():
+    if not Path("/run/systemd/system").is_dir() or not shutil.which("systemctl"):
+        return []
+    return [
+        unit for unit in POWER_SERVICES
+        if command("systemctl", "is-enabled", "--quiet", unit, check=False).returncode
+        or command("systemctl", "is-active", "--quiet", unit, check=False).returncode
+    ]
 
 
 def plan(args, env, installed):
@@ -32,6 +45,7 @@ def plan(args, env, installed):
         "missing": [p for p in dict.fromkeys(official) if p not in installed],
         "already": [p for p in dict.fromkeys(official + aur) if p in installed],
         "aur": pending, "helper": helper,
+        "enableServices": pending_power_services(),
     }
 
 
@@ -56,7 +70,8 @@ def run_process(argv, *, env=None, cwd=None, log=None):
 
 def apply(plan, *, yes, askpass=None, emit, log):
     missing, aur, helper = plan["missing"], plan["aur"], plan["helper"]
-    if not (missing or aur):
+    services = plan.get("enableServices", [])
+    if not (missing or aur or services):
         emit("Required packages are already installed.")
         return
     if os.geteuid() == 0:
@@ -69,8 +84,9 @@ def apply(plan, *, yes, askpass=None, emit, log):
         env.update(SUDO_ASKPASS=str(askpass), PACMAN_AUTH=str(Path(askpass).with_name("pacman-auth")))
     # Refresh and upgrade as one transaction before building AUR packages,
     # including the case where the official set is already complete.
-    emit("Synchronizing Arch and installing official packages…")
-    run_process([*sudo, "pacman", "-Syu", "--needed", *options, *missing], env=env, log=log)
+    if missing or aur:
+        emit("Synchronizing Arch and installing official packages…")
+        run_process([*sudo, "pacman", "-Syu", "--needed", *options, *missing], env=env, log=log)
     if aur and not helper:
         emit("Building the yay-bin helper as the installing user…")
         with tempfile.TemporaryDirectory(prefix="cerelac-aur-") as tmp:
@@ -84,6 +100,10 @@ def apply(plan, *, yes, askpass=None, emit, log):
         emit("Installing the selected AUR packages…")
         auth = ["--sudoflags=-A"] if askpass else []
         run_process([helper, "-S", "--needed", *auth, *options, *aur], env=env, log=log)
-    have = {line.split()[0] for line in inventory()}
-    if absent := set(missing + aur) - have:
-        raise RuntimeError("Required packages missing after installation: " + ", ".join(sorted(absent)))
+    if missing or aur:
+        have = {line.split()[0] for line in inventory()}
+        if absent := set(missing + aur) - have:
+            raise RuntimeError("Required packages missing after installation: " + ", ".join(sorted(absent)))
+    if services:
+        emit("Enabling the TLP power profile services…")
+        run_process([*sudo, "systemctl", "enable", "--now", *services], env=env, log=log)

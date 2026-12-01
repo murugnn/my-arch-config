@@ -121,7 +121,24 @@ Scope {
     ListModel { id: stack }
     property var refs: ({})
     property int seq: 0
-    readonly property int most: Math.max(1, Math.min(8, Rules.store.noteDeck || 4))
+    readonly property int most: Math.max(1, Math.min(6, Rules.store.noteDeck))
+    onMostChanged: trimStack()
+    function trimStack() {
+        let live = 0;
+        for (let i = 0; i < stack.count; i++) {
+            if (!stack.get(i).leaving && ++live > root.most) stack.setProperty(i, "leaving", true);
+        }
+    }
+    Connections {
+        target: Theme.state
+        function onDndChanged() {
+            if (!Theme.state.dnd) return;
+            for (let i = 0; i < stack.count; i++) {
+                if (!stack.get(i).crit) stack.setProperty(i, "leaving", true);
+            }
+            if (!root.crit) root.note = null;
+        }
+    }
     // a card into the stack: c — { app, summary, body, icon (icon theme), glyph (nerd font), crit }; ref — the notification, for the action
     function push(c, ref) {
         root.note = { urgency: c.crit ? NotificationUrgency.Critical : NotificationUrgency.Normal };
@@ -129,9 +146,7 @@ Scope {
         const key = String(++root.seq);
         if (ref) root.refs[key] = ref;
         stack.insert(0, Object.assign({ key, app: "", summary: "", body: "", icon: "", glyph: "", crit: false, leaving: false }, c));
-        // more than most — the oldest living one leaves
-        let live = 0;
-        for (let i = 0; i < stack.count; i++) if (!stack.get(i).leaving && ++live > root.most) stack.setProperty(i, "leaving", true);
+        trimStack();
     }
     Connections {
         target: Notes
@@ -148,7 +163,7 @@ Scope {
     property int warned: 100
     function hm(s) { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${m} m`; }
     function power(summary, glyph, crit, time) {
-        if (root.armed && root.bat?.isLaptopBattery) root.push({ app: "power", summary, body: `${root.pct}%` + (time ? ` · ${time}` : ""), glyph, crit: !!crit });
+        if (root.armed && root.bat?.isLaptopBattery && (!Theme.state.dnd || crit)) root.push({ app: "power", summary, body: `${root.pct}%` + (time ? ` · ${time}` : ""), glyph, crit: !!crit });
     }
     Connections {
         target: UPower
@@ -203,7 +218,7 @@ Scope {
 
     // the island: a stack of cards at the top center, new ones on top. A white outline (critical — red), an icon in a circle, a red dot.
     // Each one — like a dynamic island: drops as a pill, spreads into a card, the text appears last; goes back, and its place
-    // collapses — the ones below move up. Each has its own 4 s life, hovering the stack keeps them all.
+    // collapses — the ones below move up. Hovering the stack keeps the banners open.
     // A window of constant size (for most cards), the mouse is caught only by the stack itself
     PanelWindow {
         visible: stack.count > 0
@@ -238,6 +253,17 @@ Scope {
                         required property string glyph
                         required property bool crit
                         required property bool leaving
+                        readonly property var notification: root.refs[key] ?? null
+                        readonly property bool critical: notification
+                            ? notification.urgency === NotificationUrgency.Critical : crit
+                        readonly property int timeout: notification?.expireTimeout >= 0
+                            ? notification.expireTimeout : Rules.store.noteTime * 1000
+
+                        Connections {
+                            target: c.notification
+                            function onClosed() { root.dismiss(c.key); }
+                            function onSummaryChanged() { if (hide.running) hide.restart(); }
+                        }
 
                         // p 0…1 linear, each phase has its own ease-out-quart (like glide)
                         property real p: 0
@@ -251,7 +277,17 @@ Scope {
 
                         width: 600
                         height: (40 + (full - 40) * grow + 12) * drop // the place in the stack grows and collapses with the card
-                        Timer { running: !c.leaving && !hov.hovered && Rules.store.noteTime > 0; interval: Math.max(1000, Rules.store.noteTime * 1000); onTriggered: root.dismiss(c.key) }
+                        Timer {
+                            id: hide
+                            running: !c.leaving && !hov.hovered && c.timeout > 0
+                            interval: Math.max(1, c.timeout)
+                            onTriggered: root.dismiss(c.key)
+                        }
+                        DragHandler {
+                            target: null
+                            yAxis.enabled: false
+                            onActiveTranslationChanged: if (Math.abs(activeTranslation.x) >= 72) root.dismiss(c.key)
+                        }
 
                         Rectangle {
                             width: 140 + (600 - 140) * c.grow
@@ -262,7 +298,7 @@ Scope {
                             radius: Theme.corner(Math.min(34, height / 2))
                             clip: true
                             color: Theme.s1
-                            border { width: 1; color: c.crit ? Theme.red : Theme.fg }
+                            border { width: 1; color: c.critical ? Theme.red : Theme.fg }
 
                             // the content — at full size in the center: the text width doesn't change while the card grows
                             Item {
@@ -271,6 +307,14 @@ Scope {
                                 height: c.full
                                 opacity: c.ph(0.7, 1)
 
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        const action = c.notification?.actions?.find(a => a.identifier === "default");
+                                        action?.invoke();
+                                        root.dismiss(c.key);
+                                    }
+                                }
                                 Rectangle {
                                     id: ic
                                     x: 16
@@ -286,7 +330,7 @@ Scope {
                                         width: 28
                                         height: 28
                                         visible: status === Image.Ready
-                                        source: c.icon ? Quickshell.iconPath(c.icon, true) : ""
+                                        source: c.notification?.image || ((c.notification?.appIcon ?? c.icon) ? Quickshell.iconPath(c.notification?.appIcon ?? c.icon, true) : "")
                                         sourceSize: Qt.size(28, 28)
                                         layer.enabled: true
                                         layer.effect: Dm { step: 2 }
@@ -295,40 +339,37 @@ Scope {
                                 Column {
                                     id: txt
                                     anchors { left: ic.right; leftMargin: 16; right: dot.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                                    Lb { width: parent.width; elide: Text.ElideRight; text: `${c.app} · now` }
+                                    Lb { width: parent.width; elide: Text.ElideRight; text: `${c.notification?.appName || c.app} · now` }
                                     Text {
                                         width: parent.width
                                         topPadding: 2
                                         elide: Text.ElideRight
-                                        text: c.summary
+                                        text: c.notification?.summary ?? c.summary
                                         textFormat: Text.PlainText
                                         font { family: Theme.ui; pixelSize: 17; weight: Font.DemiBold }
                                         color: Theme.fg
                                     }
                                     Text {
                                         width: parent.width
-                                        visible: !!c.body
+                                        visible: !!text
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
                                         textFormat: Text.PlainText
-                                        text: c.body
+                                        text: c.notification?.body ?? c.body
                                         font { family: Theme.ui; pixelSize: 14 }
                                         color: Theme.grey
+                                    }
+                                    NoticeActions {
+                                        width: parent.width
+                                        notification: c.notification
+                                        onActivated: root.dismiss(c.key)
                                     }
                                 }
                                 // the accent dot — only on the newest one: there's one accent thing on screen
                                 Rectangle { id: dot; visible: c.index === 0; anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter } width: 12; height: 12; radius: 6; color: Theme.accent }
                             }
 
-                            // a click — the default action; the card leaves, it stays in the history. The notification may already be closed —
-                            // then the object is an empty wrapper with no actions
-                            TapHandler {
-                                onTapped: {
-                                    root.refs[c.key]?.actions?.find(a => a.identifier === "default")?.invoke();
-                                    root.dismiss(c.key);
-                                }
-                            }
                         }
                     }
                 }
@@ -339,7 +380,7 @@ Scope {
     // ---- right ----
     Edge {
         id: side
-        shown: root.volShown && !root.volIsland
+        shown: Theme.state.edges && root.volShown && !root.volIsland
         anchors.right: true
         implicitWidth: Math.ceil(160 * Theme.s)
         implicitHeight: Math.ceil(520 * Theme.s)

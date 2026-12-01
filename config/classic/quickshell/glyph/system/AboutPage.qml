@@ -82,13 +82,25 @@ echo "qs=$(qs --version 2>/dev/null | head -n1 | sed -E 's/^[Qq]uickshell ([^ ]+
     }
     // ---- the rice's own updates: commits on GitHub this copy doesn't have. -1 — no answer: offline, or a copy that follows nothing ----
     property int riceNew: -1
+    property string repo: Quickshell.env("HOME") + "/my-arch-config"
+    FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/cerelac-rice/checkout"
+        blockLoading: true
+        printErrors: false
+        Component.onCompleted: waitForJob()
+        onLoaded: {
+            const checkout = text().trim();
+            if (checkout.startsWith("/")) root.repo = checkout;
+        }
+    }
     Process {
         id: riceCheck
-        command: ["sh", "-c", 'r=$(git -C "$(readlink -f "$1")" rev-parse --show-toplevel) && git -C "$r" fetch -q && git -C "$r" rev-list --count "HEAD..@{u}"', "sh", Quickshell.shellPath("")]
+        command: ["sh", "-c", 'test -x "$1/update.sh" && git -C "$1" fetch --quiet && git -C "$1" rev-list --count "HEAD..@{u}"', "sh", root.repo]
         stdout: StdioCollector { onStreamFinished: root.riceNew = text.trim() === "" ? -1 : +text.trim() }
     }
     // System covers the screen and holds the keyboard: it has to leave, or the terminal opens unseen behind it. Pressed again while that
     // terminal is open — go to it: a second one prompts for sudo as well, and abandoned prompts count as failures and lock the account
+    signal keybindsRequested
     signal done
     function update() {
         const open = Hyprland.toplevels.values.find(t => t.title === "updates");
@@ -102,14 +114,15 @@ echo "qs=$(qs --version 2>/dev/null | head -n1 | sed -E 's/^[Qq]uickshell ([^ ]+
     property string login: ""
     Process {
         id: loginCheck
-        command: ["sh", "-c", 'case "$(systemctl show -p Id --value display-manager.service)" in greetd*) grep -qs /dial/ /etc/greetd/config.toml && echo "dial greeter" || echo "lock greeter" ;; sddm*) grep -E "^Current=" /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null | tail -n1 | cut -d= -f2 || echo "sddm" ;; display-manager*|"") echo "none" ;; *) systemctl show -p Id --value display-manager.service | sed "s/.service//" ;; esac']
+        command: ["sh", "-c", 'case "$(systemctl show -p Id --value display-manager.service)" in greetd*) grep -qs /dial/ /etc/greetd/config.toml && echo "dial greeter" || echo "lock greeter" ;; sddm*) theme=$(grep -hsE "^Current=" /etc/sddm.conf.d/*.conf /etc/sddm.conf | tail -n1 | cut -d= -f2-); printf "%s\n" "${theme:-sddm}" ;; display-manager*|"") echo "none" ;; *) systemctl show -p Id --value display-manager.service | sed "s/.service//" ;; esac']
         stdout: StdioCollector { onStreamFinished: root.login = text.trim() }
     }
     function changeLogin() {
         const open = Hyprland.toplevels.values.find(t => t.title === "login screen");
         if (open) Hyprland.dispatch(`focuswindow address:0x${open.address}`);
         else Quickshell.execDetached(["kitty", "--title", "login screen", "bash", "-c",
-            's="${HOME}/my-arch-config/scripts/glyph-login"; [ -x "$s" ] && "$s" || echo "Run scripts/glyph-login from the cerelac-rice repository."; printf "\\npress enter "; read -r _']);
+            's="$1/scripts/glyph-login"; [ -x "$s" ] && "$s" || echo "Run scripts/glyph-login from the cerelac-rice repository."; printf "\\npress enter "; read -r _',
+            "cerelac-login", root.repo]);
         done();
     }
 
@@ -173,10 +186,10 @@ echo "qs=$(qs --version 2>/dev/null | head -n1 | sed -E 's/^[Qq]uickshell ([^ ]+
     Lb { topPadding: 40; bottomPadding: 4; text: "more" }
     Opt {
         title: "Keyboard shortcuts"
-        hint: "Show the welcome card with every shortcut."
-        about: "The card from the first start. This panel closes to show it."
+        hint: "Browse your active Hyprland shortcuts."
+        about: "The running cat in the bar also opens this card."
         value: ""
-        Act { icon: "\u{F030C}"; text: "show"; onHit: { Theme.state.welcomed = false; root.done(); } }
+        Act { icon: "\u{F030C}"; text: "show"; onHit: root.keybindsRequested() }
     }
     Opt {
         title: "Login screen"

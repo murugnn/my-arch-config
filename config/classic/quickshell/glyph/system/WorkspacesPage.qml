@@ -7,8 +7,7 @@ import qs.components
 import "../prefs"
 
 // workspaces: how many per group of ten (the same −/+ as in the overview), whether ±1 wraps, what the bar shows, how to switch, blur on
-// special workspaces. Below — the special workspaces from your own hypr config: the fn.toggle_special("…") binds in keybinds.lua, keys and programs
-// from variables.lua. A click — open the workspace (an empty one — launch its program, like the bind), the System window closes
+// special workspaces. The list below comes from your active keybind files. Opening a workspace closes System.
 Sheet {
     id: root
     property bool live
@@ -18,19 +17,19 @@ Sheet {
     property var specials: []
     Process {
         running: root.live
-        command: ["sh", "-c", `for f in "$HOME/.config/hypr/hyprland/keybinds.lua" "$HOME/.config/hypr/configs/system_keybinds.lua" "$HOME/.config/hypr/UserConfigs/user_keybinds.lua"; do
-  [ -f "$f" ] || continue
-  grep -oE 'toggle_special\\("[A-Za-z0-9_-]+"\\)|special:[A-Za-z0-9_-]+' "$f" | sed -E 's/.*toggle_special\\("([^"]+)"\\).*/\\1/; s/^special://'
-done | sort -u | while read -r name; do
-  [ -n "$name" ] && printf '%s\\t\\t\\n' "$name"
-done`]
-        stdout: StdioCollector { onStreamFinished: root.specials = text.split("\n").filter(Boolean).map(l => { const [name, key, app] = l.split("\t"); return { name, key, app }; }) }
+        command: ["sh", "-c", `for file in "$1/hyprland/keybinds.lua" "$1/configs/system_keybinds.lua" "$1/UserConfigs/user_keybinds.lua"; do
+  [ -f "$file" ] || continue
+  bindings=$(sed -E 's/[[:space:]]*--.*$//' "$file")
+  if printf '%s\\n' "$bindings" | grep -Fq 'dispatch("togglespecialworkspace", "")'; then
+    printf '%s\\n' special
+  fi
+  printf '%s\\n' "$bindings" | grep -oE 'toggle_special\\("[A-Za-z0-9_-]+"\\)|special:[A-Za-z0-9_-]+' |
+    sed -E 's/.*toggle_special\\("([^"]+)"\\).*/\\1/; s/^special://'
+done | sort -u`, "sh", (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr"]
+        stdout: StdioCollector { onStreamFinished: root.specials = text.split("\n").filter(Boolean).map(name => ({ name })) }
     }
     function open(s) {
-        const busy = Hyprland.workspaces.values.some(w => w.name === `special:${s.name}` && w.toplevels.values.length);
-        Hyprland.dispatch(`togglespecialworkspace ${s.name}`);
-        // like the bind: show first, then launch, otherwise the window would open elsewhere
-        if (!busy && s.app) Quickshell.execDetached(["sh", "-c", s.app]);
+        Hyprland.dispatch(s.name === "special" ? "togglespecialworkspace" : "togglespecialworkspace " + s.name);
         done();
     }
     function icon(n) { return { music: "\u{F075A}", communication: "\u{F0369}", sysmon: "\u{F0128}", todo: "\u{F0C52}" }[n] ?? "\u{F0570}"; }
@@ -98,8 +97,8 @@ done`]
             required property var modelData
             readonly property int open_: Hyprland.workspaces.values.find(w => w.name === `special:${modelData.name}`)?.toplevels.values.length ?? 0
             title: modelData.name
-            hint: [modelData.key, modelData.app ? modelData.app.split(" ")[0] : "", open_ ? `${open_} open` : "empty"].filter(Boolean).join(" · ")
-            about: "A workspace that drops over the current one and hides again with the same key. Open shows it; if it's empty, its app starts too. This panel closes."
+            hint: open_ ? `${open_} open` : "empty"
+            about: "A workspace that drops over the current one and hides again with the same key. Open toggles the workspace and closes this panel."
             value: open_ ? `${open_} open` : "empty"
             Act { icon: root.icon(modelData.name); text: "open"; onHit: root.open(modelData) }
         }

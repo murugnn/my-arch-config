@@ -26,6 +26,7 @@ PanelWindow {
     signal trayClicked
     signal powerClicked
     signal clockClicked
+    signal catClicked
 
     readonly property bool right_: Theme.barRight
     readonly property bool vert: Theme.state.barAt !== "top" // anything but top is at the side
@@ -235,7 +236,7 @@ PanelWindow {
             }
 
             // the tray — Theme.state.bar in order (settings, the BAR section). Layout, network, bluetooth, sound (wheel — volume),
-            // notifications, battery, the running cat: a click opens quick settings. Power mode and power — their own clicks
+            // Tray items open quick settings. RunCat opens the shortcut card.
             Pile {
                 x: root.vert ? (parent.width - width) / 2 : parent.width - width - 22
                 y: root.vert ? parent.height - height - 22 : (parent.height - height) / 2
@@ -249,7 +250,7 @@ PanelWindow {
                         readonly property bool quick: modelData !== "mode" && modelData !== "power"
                         sourceComponent: root.parts[modelData] ?? null
                         visible: !!sourceComponent && (modelData !== "battery" || root.bat.isLaptopBattery)
-                        TapHandler { enabled: part.quick; onTapped: root.trayClicked() }
+                        TapHandler { enabled: part.quick; onTapped: part.modelData === "cat" ? root.catClicked() : root.trayClicked() }
                         HoverHandler { enabled: part.quick; cursorShape: Qt.PointingHandCursor }
                     }
                 }

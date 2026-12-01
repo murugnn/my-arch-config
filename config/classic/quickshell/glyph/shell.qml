@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "welcome"
 import qs.services
 import "bar"
 import "buds"
@@ -33,6 +34,18 @@ ShellRoot {
     // always built: the launcher and quick settings open instantly, the deck catches the bottom edge, the screenshot freezes the
     // screen at once, the vpn watches for sign-in pages in the background. The rest — Lazy: built when first opened, freed later
     Launcher { id: launcher }
+    Lazy { id: keybinds; component: Welcome {} }
+    function shortcutScreen() {
+        return Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0];
+    }
+
+    IpcHandler {
+        target: "keybinds"
+        function toggle(): void { keybinds.get().toggle(shortcutScreen()); }
+        function open(): void { keybinds.get().open(shortcutScreen()); }
+        function close(): void { keybinds.item?.close(); }
+        function count(): int { return keybinds.item?.entries.length ?? 0; }
+    }
     Quick {
         id: quick
         onPowerRequested: power.get().open()
@@ -54,7 +67,7 @@ ShellRoot {
     Lazy { id: overview; component: Overview { onSettingsRequested: system.get().openAt("WORKSPACES") } } // Super+Tab: all workspaces and windows, drag a window onto a workspace
     Lazy { id: power; component: Power {} }
     Lazy { id: prefs; component: Prefs { onWallRequested: walls.get().open(); onBackRequested: system.get().open() } }
-    Lazy { id: system; component: System { onCustomizeRequested: { const p = prefs.get(); p.open(); p.fromSystem = true; } } } // the quick settings gear: network, bluetooth, sound, display
+    Lazy { id: system; component: System { onKeybindsRequested: keybinds.get().open(shortcutScreen()); onCustomizeRequested: { const p = prefs.get(); p.open(); p.fromSystem = true; } } } // the quick settings gear: network, bluetooth, sound, display
     Lazy { id: cal; component: Cal {} }
     Lazy { id: clip; component: Clip {} }
     Lazy { id: charms; component: Charms {} }
@@ -81,6 +94,7 @@ ShellRoot {
                 onTrayClicked: { shell.barMenuHeld = true; quick.toggle(); }
                 onPowerClicked: { shell.barMenuHeld = true; shell.togglePower(); }
                 onClockClicked: { shell.barMenuHeld = true; cal.get().toggle(); }
+                onCatClicked: keybinds.get().toggle(s.modelData)
             }
         }
     }
@@ -151,6 +165,18 @@ ShellRoot {
     // tap Super — the launcher on release; any Super+<key> on the way sends an interrupt, and the launcher doesn't open
     property bool barVisible: true
 
+    IpcHandler {
+        target: "clip"
+        function toggle(): void { clip.get().toggle(); }
+        function open(): void { clip.get().open(); }
+        function close(): void { clip.item?.close(); }
+    }
+    IpcHandler {
+        target: "charms"
+        function toggle(): void { charms.get().toggle(); }
+        function open(): void { charms.get().open(); }
+        function close(): void { charms.item?.close(); }
+    }
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle(); }

@@ -55,7 +55,7 @@ notify_user() {
 
 load_theme_list() {
   have ghostty || return 0
-  THEME_LIST="$(ghostty +list-themes 2>/dev/null | sed -E 's/[[:space:]]+\((user|builtin)\)[[:space:]]*$//')"
+  THEME_LIST="$(ghostty +list-themes 2>/dev/null | sed -E 's/[[:space:]]+\((user|builtin|resources)\)[[:space:]]*$//')"
 }
 
 # theme_available <name> -> 0 when Ghostty can resolve the theme

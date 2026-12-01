@@ -363,7 +363,7 @@ PanelWindow {
                     ListView {
                         id: notes
                         width: parent.width
-                        height: Math.min(shown, stage.height - 28 - 44 - y)
+                        height: Math.max(0, Math.min(shown, stage.height - 28 - 44 - y))
                         // the content height animates (clear all, dismiss); the ceiling moves at once, so the picker or player above don't push the header off screen
                         property real shown: contentHeight
                         Behavior on shown { enabled: Rules.moving; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
@@ -381,6 +381,15 @@ PanelWindow {
                             color: Theme.s2
                             border { width: n.urgency === NotificationUrgency.Critical ? 1 : 0; color: Theme.red }
 
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.pin();
+                                    const action = n.actions.find(a => a.identifier === "default");
+                                    if (action) action.invoke();
+                                    else n.dismiss();
+                                }
+                            }
                             Rectangle {
                                 x: 18
                                 y: 16
@@ -395,7 +404,7 @@ PanelWindow {
                                     width: 24
                                     height: 24
                                     visible: status === Image.Ready
-                                    source: n.appIcon ? Quickshell.iconPath(n.appIcon, true) : ""
+                                    source: n.image || (n.appIcon ? Quickshell.iconPath(n.appIcon, true) : "")
                                     sourceSize: Qt.size(24, 24)
                                     layer.enabled: true
                                     layer.effect: Dm { step: 2 }
@@ -420,15 +429,10 @@ PanelWindow {
                                     font { family: Theme.ui; pixelSize: 14 }
                                     color: Theme.grey
                                 }
-                            }
-                            // a click — the default action (if any) and dismiss. invoke() closes the notification itself, and with it
-                            // this card — from then on only via its own reference, and dismiss only if it's still alive
-                            TapHandler {
-                                onTapped: {
-                                    root.pin();
-                                    const it = n;
-                                    it.actions.find(a => a.identifier === "default")?.invoke();
-                                    if (it.tracked) it.dismiss();
+                                NoticeActions {
+                                    width: parent.width
+                                    notification: n
+                                    onActivated: root.pin()
                                 }
                             }
                         }

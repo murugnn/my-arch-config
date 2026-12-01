@@ -14,6 +14,7 @@ import "../prefs"
 PanelWindow {
     id: root
 
+    signal keybindsRequested
     signal customizeRequested
     property int sel: 0
     property bool hasUfw: false
@@ -123,7 +124,13 @@ PanelWindow {
         IdlePage { id: idle; on: root.cur === "IDLE" }
         FirewallPage { id: fw; on: root.cur === "FIREWALL"; live: root.shown && on; hasUfw: root.hasUfw; onUfwInstalled: root.hasUfw = true }
         AppsPage { id: apps; on: root.cur === "APPS"; live: root.shown && on; onDone: root.close() }
-        AboutPage { id: about; on: root.cur === "ABOUT"; live: root.shown && on; onDone: root.close() }
+        AboutPage {
+            id: about
+            on: root.cur === "ABOUT"
+            live: root.shown && on
+            onDone: root.close()
+            onKeybindsRequested: { root.close(); root.keybindsRequested(); }
+        }
 
         // last in the Tab order: Tab goes to the page's own controls first
         Act {

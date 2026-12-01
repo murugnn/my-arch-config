@@ -20,7 +20,7 @@ Singleton {
         id: server
         actionsSupported: true
         imageSupported: true
-        keepOnReload: false
+        keepOnReload: true
         onNotification: n => {
             const syncTag = String(n.hints?.["x-canonical-private-synchronous"] ?? "");
             if (syncTag === "volume_notif" || syncTag === "brightness_notif") return;
@@ -31,7 +31,7 @@ Singleton {
             }
             n.tracked = true;
             root.times = Object.assign({}, root.times, { [n.id]: Date.now() });
-            if (!Theme.state.dnd || n.urgency === NotificationUrgency.Critical) root.arrived(n);
+            if (!n.lastGeneration && (!Theme.state.dnd || n.urgency === NotificationUrgency.Critical)) root.arrived(n);
         }
     }
 
@@ -42,5 +42,10 @@ Singleton {
     }
 
     // the count — into the state: the lock shows «3 notifications»
-    onListChanged: if (Theme.state.unread !== list.length) Theme.state.unread = list.length
+    onListChanged: {
+        const activeTimes = {};
+        for (const n of list) if (times[n.id] !== undefined) activeTimes[n.id] = times[n.id];
+        times = activeTimes;
+        if (Theme.state.unread !== list.length) Theme.state.unread = list.length;
+    }
 }

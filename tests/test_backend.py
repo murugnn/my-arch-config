@@ -208,11 +208,11 @@ class InstallerTests(unittest.TestCase):
         with patch("installer.main.environment", return_value=self.env), \
                 patch("installer.main.system_summary", return_value=["Test system"]), \
                 patch("installer.ui.interactive", return_value=True), \
-                patch("installer.ui.dialog", side_effect=["blueman", "", ""]) as dialog, \
+                patch("installer.ui.dialog", side_effect=["sddm", "", ""]) as dialog, \
                 patch("installer.main.execute") as execute:
             main.run(args)
         self.assertEqual(args.mode, "fresh")
-        self.assertEqual(args.optional, ["blueman"])
+        self.assertEqual(args.optional, ["sddm"])
         self.assertEqual([call.args[0] for call in dialog.call_args_list],
                          ["Select installation options", "Installation plan", "Confirm operation"])
         self.assertEqual(execute.call_args.kwargs["reviewed"], main.fingerprint(self.plan(args)))
@@ -273,7 +273,7 @@ class LoginTests(unittest.TestCase):
 
 class PackageTests(unittest.TestCase):
     def test_reviewed_packages_and_bootstrap(self):
-        flags = main.parser().parse_args(["--with", "blueman", "zen-browser-bin"])
+        flags = main.parser().parse_args(["--with", "zen-browser-bin"])
         plan = package_manager.plan(flags, {"programs": {"yay": None, "paru": None}}, {"hyprland"})
         self.assertIn("hyprland", plan["already"])
         self.assertIn("blueman", plan["missing"])
@@ -288,6 +288,18 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(commands[0][:5], ["sudo", "pacman", "-Syu", "--needed", "--noconfirm"])
         self.assertEqual(commands[2], ["makepkg", "-si", "--noconfirm"])
         self.assertEqual(commands[3][:4], ["/usr/bin/yay", "-S", "--needed", "--noconfirm"])
+
+    def test_power_profile_services_can_be_enabled_without_reinstalling_packages(self):
+        with patch("installer.package_manager.pending_power_services", return_value=["tlp-pd.service"]), \
+                patch("installer.package_manager.run_process") as run, \
+                patch("installer.package_manager.os.geteuid", return_value=1000):
+            flags = main.parser().parse_args(["--skip-aur"])
+            installed = set(package_manager.names("required.txt") + package_manager.names("desktop.txt"))
+            plan = package_manager.plan(flags, {"programs": {"yay": None, "paru": None}}, installed)
+            self.assertFalse(plan["missing"])
+            self.assertEqual(plan["enableServices"], ["tlp-pd.service"])
+            package_manager.apply(plan, yes=True, emit=lambda _: None, log=None)
+        self.assertEqual(run.call_args.args[0], ["sudo", "systemctl", "enable", "--now", "tlp-pd.service"])
 
     def test_package_failure_reports_missing(self):
         plan = {"missing": ["hyprland"], "aur": [], "helper": None}

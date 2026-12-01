@@ -253,6 +253,8 @@ def build_plan(args, env, installed):
     packages = package_manager.plan(args, env, {line.split()[0] for line in inventory})
     if (packages["missing"] or packages["aur"]) and (env["packageLock"] or not env["programs"]["sudo"]):
         blockers.append("Package installation needs sudo and an unlocked pacman database.")
+    if packages.get("enableServices") and not env["programs"]["sudo"]:
+        blockers.append("Enabling TLP power profiles needs sudo.")
     service_paths = [r["path"] for r in records if "/systemd/user/" in r["path"] and r["before"] != r["after"]]
     backup_bytes = sum(len(r["before"].get("data", "")) * 3 // 4 for r in records if r["before"])
     data_bytes = sum(len(r["after"].get("data", "")) * 3 // 4 for r in records if r["after"])
@@ -345,6 +347,7 @@ def describe(plan, manifest, journal):
         "Official packages to install: " + (", ".join(package.get("missing", [])) or "none"),
         "Selected packages already installed: " + (", ".join(package.get("already", [])) or "none"),
         "AUR packages to install: " + (", ".join(package.get("aur", [])) or "none"),
+        "TLP services to enable and start: " + (", ".join(package.get("enableServices", [])) or "none"),
     ]
     if package.get("aur") and not package.get("helper"):
         lines.append("AUR helper bootstrap: yay-bin")

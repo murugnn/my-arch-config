@@ -115,7 +115,7 @@ original_theme_count=${#available_theme_names[@]}
 ghostty_themes_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/themes"
 ghostty_theme_list=""
 if command -v ghostty >/dev/null 2>&1; then
-  ghostty_theme_list="$(ghostty +list-themes 2>/dev/null | sed -E 's/[[:space:]]+\((user|builtin)\)[[:space:]]*$//')"
+  ghostty_theme_list="$(ghostty +list-themes 2>/dev/null | sed -E 's/[[:space:]]+\((user|builtin|resources)\)[[:space:]]*$//')"
 fi
 theme_is_available() {
   local name="$1"

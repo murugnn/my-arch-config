@@ -8,17 +8,17 @@ The files in `packages/` are the installer's package inputs. The official transa
 | Glyph bar, notifications, overview, lock, graphical effects | `quickshell`, Qt declarative, Wayland, SVG, and Qt5Compat libraries |
 | Rofi, Waybar and SwayNC menus and alternative providers | `rofi`, `waybar`, `swaync`, `jq`, `bc`, `yad`, `zenity`, `pacman-contrib`, AUR `waybar-weather` |
 | Wallpaper daemon, palette generation, image and video transformations | `awww`, `imagemagick`, `ffmpeg`, AUR `wallust` |
-| Lock, idle, night light, power, color picker and portals | `hyprlock`, `hypridle`, `hyprsunset`, `hyprpicker`, AUR `wlogout`, `hyprpolkitagent`, both XDG portal backends |
-| Clipboard, captures, audio, media and tray | `wl-clipboard`, `cliphist`, `grim`, `slurp`, `swappy`, `wf-recorder`, `pipewire`, `wireplumber`, `pipewire-pulse`, `pipewire-alsa`, `alsa-utils`, `pamixer`, `pavucontrol`, `playerctl`, `networkmanager`, `network-manager-applet`, `bluez`, `bluez-utils`, `upower`. PulseAudio command-line clients come from `libpulse`. |
+| Lock, idle, night light, power and portals | `hyprlock`, `hypridle`, `hyprsunset`, `tlp`, `tlp-pd`, AUR `wlogout`, `hyprpolkitagent`, both XDG portal backends |
+| Clipboard, captures, audio, media and tray | `wl-clipboard`, `cliphist`, `grim`, `slurp`, `swappy`, `gpu-screen-recorder`, `pipewire`, `wireplumber`, `pipewire-pulse`, `pipewire-alsa`, `pamixer`, `pavucontrol`, `playerctl`, `mpv`, `yt-dlp`, `networkmanager`, `network-manager-applet`, `bluez`, `bluez-utils`, `blueman`, `upower`. PulseAudio command-line clients come from `libpulse`. |
 | Visual Search (capture, OCR, search) | `quickshell`, `grim`, `slurp`, `imagemagick`, `jq`, `wl-clipboard`, `tesseract`, `tesseract-data-eng`, `xdg-utils`, `libnotify` |
-| Settings, files, default apps and terminals | `nwg-look`, `nwg-displays`, `qt5ct`, `qt6ct`, `kvantum`, `kvantum-qt5`, `thunar`, `gvfs`, `udisks2`, `udiskie`, `mousepad`, `kitty`, `ghostty`, AUR `zen-browser-bin` |
+| Settings, files, default apps and terminals | `nwg-look`, `nwg-displays`, `ddcutil`, `qt5ct`, `qt6ct`, `kvantum`, `kvantum-qt5`, `thunar`, `gvfs`, `udisks2`, `udiskie`, `loupe`, `vlc`, `mousepad`, `kitty`, `ghostty`, AUR `zen-browser-bin` and `clash-verge-rev-bin` |
 | Shell, system information and embedded helper workflows | `zsh`, `zsh-autosuggestions`, `zsh-syntax-highlighting`, `lsd`, `fzf`, `fastfetch`, `btop`, `cava`, `socat`, `inotify-tools`, `python-requests`, AUR `oh-my-zsh-git` and `pokemon-colorscripts-git` |
-| Themes, icons, fonts and cursor | Bundled Flat Remix GTK, Kvantum, and open fonts. Official font packages and Papirus. AUR `flat-remix`, `bibata-cursor-theme-bin`, `ttf-victor-mono`. |
+| Themes, icons, fonts and cursor | Bundled Flat Remix GTK, Kvantum, and open fonts. AUR `flat-remix`, `bibata-cursor-theme-bin`, `ttf-victor-mono`. |
 | Installer front end and build | `python`, `libnewt` for Whiptail, `gtk4` and `python-gobject` for the graphical checklist, `base-devel` and `git` for AUR |
 
-The Arch base system supplies the shell, GNU tools, DBus and systemd. The installation enables the captured per-user PipeWire and WirePlumber links and includes Hyprland's polkit agent configuration. The installer leaves system networking, Bluetooth service enablement, and display-manager choice to the administrator. For example, the tray uses NetworkManager when it is the configured network service.
+The Arch base system supplies the shell, GNU tools, D-Bus and systemd. The installation deploys the captured per-user PipeWire and WirePlumber links and includes Hyprland's polkit agent configuration. On a running systemd host, the review shows any TLP services that will be enabled and started. NetworkManager, Bluetooth, and the display manager follow the target machine's system configuration. Clash Verge Rev needs a local profile.
 
-Select optional apps with `--with` or the GTK component page, including `blueman`, `sddm`, `mpvpaper`, `power-profiles-daemon`, `ddcutil`, `gpu-screen-recorder`, and `nwg-dock-hyprland`. To omit required AUR packages explicitly, use `--skip-aur`. Wallpaper palette updates, Wlogout, the captured browser, and AUR themes and fonts then depend on local availability.
+Use `--with sddm` to install the login manager. `--gui` installs the GTK prerequisites when needed. Use `--skip-aur` to omit the required AUR packages from a test install. Wallpaper palette updates, Wlogout, Zen, Clash Verge Rev, and AUR themes and fonts then depend on local availability.
 
 The captured Zsh greeting invokes `pokemon-colorscripts-git`. The installer includes it with the required AUR packages.
 

@@ -28,22 +28,22 @@
 	"custom/separator#blank",
     "custom/menu",
     "cpu",
-    "temperature", 
+    "temperature",
     "memory",
     "disk",
     ],
-    
+
 "modules-center": [
     "hyprland/submap",
     //"hyprland/window",
     "hyprland/workspaces#roman",
 	],
-    
+
 "modules-right": [
     //"network",
     //"bluetooth",
 	"custom/weather2",
-    "battery", 
+    "battery",
     "backlight",
     "pulseaudio",
     //"wireplumber",
@@ -75,22 +75,28 @@
 "fixed-center": true,
 "ipc": true,
 //"gtk-layer-shell": true,
-   
+
 "modules-left": [
     "custom/lock",
-    "idle_inhibitor",   
+    "idle_inhibitor",
     ],
-    
+
 "modules-center": [
     "hyprland/submap",
     "clock#vertical"
     ],
-    
+
+"custom/keybinds": {
+    "format": "󰄛",
+    "tooltip-format": "Keyboard shortcuts",
+    "on-click": "qs ipc -p \"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/glyph/minimal.qml\" call keybinds toggle"
+},
 "modules-right": [
+    "custom/keybinds",
 	"mpris",
 	"group/notify",
     "tray",
     "custom/light_dark",
     ],
-    
+
 }]

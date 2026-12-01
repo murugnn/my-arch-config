@@ -8,13 +8,18 @@ if [ "$failed" -ge 3 ]; then
     printf 'Sudo is locked after %s failed password attempts in the last 10 minutes.\n' "$failed"
     printf 'Your password is fine, but any attempt fails until the lock ends. It ends by itself within 10 minutes.\nThen press update again.\n'
 else
-    if [ -x "$HOME/.local/bin/cerelac-rice" ]; then
+    repo="$HOME/my-arch-config"
+    checkout="${XDG_STATE_HOME:-$HOME/.local/state}/cerelac-rice/checkout"
+    if [[ -r "$checkout" ]] && IFS= read -r saved_checkout < "$checkout" && [[ "$saved_checkout" == /* ]]; then
+        repo="$saved_checkout"
+    fi
+    if [ -x "$repo/update.sh" ]; then
         printf '== the rice\n'
-        "$HOME/.local/bin/cerelac-rice" --update || printf 'The rice did not update, see above. Carrying on with the system.\n'
-        printf '\n== the system\n'
-    elif [ -d "$HOME/my-arch-config/installer" ]; then
-        printf '== the rice\n'
-        python3 -m installer.main --update || printf 'The rice did not update, see above. Carrying on with the system.\n'
+        if git -C "$repo" pull --ff-only; then
+            "$repo/update.sh" || printf 'The rice installer did not finish. See its output above.\n'
+        else
+            printf 'The rice checkout could not be updated. See Git output above.\n'
+        fi
         printf '\n== the system\n'
     fi
     helper=$(command -v yay || command -v paru)

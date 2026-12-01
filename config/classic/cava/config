@@ -244,13 +244,13 @@
 gradient = 1
 gradient_count = 8
 gradient_color_1 = '#393939'
-gradient_color_2 = '#363636'
-gradient_color_3 = '#464646'
-gradient_color_4 = '#535353'
-gradient_color_5 = '#E5E5E5'
-gradient_color_6 = '#606060'
-gradient_color_7 = '#6F6F6F'
-gradient_color_8 = '#E5E5E5'
+gradient_color_2 = '#161616'
+gradient_color_3 = '#1D1D1D'
+gradient_color_4 = '#8C8C8C'
+gradient_color_5 = '#EAEAEA'
+gradient_color_6 = '#494949'
+gradient_color_7 = '#BABABA'
+gradient_color_8 = '#EAEAEA'
 
 
 [smoothing]

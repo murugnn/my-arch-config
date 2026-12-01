@@ -1,7 +1,11 @@
 //@ pragma IconTheme Flat-Remix-Blue-Dark
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
+import "welcome"
+import "charms"
+import "clip"
 import "home"
 import "launcher"
 import "power"
@@ -23,6 +27,20 @@ ShellRoot {
         }
     }
     Launcher { id: launcher }
+    Lazy { id: clip; component: Clip {} }
+    Lazy { id: charms; component: Charms {} }
+    Lazy { id: keybinds; component: Welcome {} }
+    function shortcutScreen() {
+        return Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0];
+    }
+
+    IpcHandler {
+        target: "keybinds"
+        function toggle(): void { keybinds.get().toggle(shortcutScreen()); }
+        function open(): void { keybinds.get().open(shortcutScreen()); }
+        function close(): void { keybinds.item?.close(); }
+        function count(): int { return keybinds.item?.entries.length ?? 0; }
+    }
     Agent {}
     Auth {}
     Shot { id: shot }
@@ -38,6 +56,7 @@ ShellRoot {
     Lazy {
         id: system
         component: System {
+            onKeybindsRequested: keybinds.get().open(shortcutScreen())
             onCustomizeRequested: {
                 const panel = prefs.get();
                 panel.open();
@@ -46,6 +65,18 @@ ShellRoot {
         }
     }
 
+    IpcHandler {
+        target: "clip"
+        function toggle(): void { clip.get().toggle(); }
+        function open(): void { clip.get().open(); }
+        function close(): void { clip.item?.close(); }
+    }
+    IpcHandler {
+        target: "charms"
+        function toggle(): void { charms.get().toggle(); }
+        function open(): void { charms.get().open(); }
+        function close(): void { charms.item?.close(); }
+    }
     IpcHandler {
         target: "launcher"
         function toggle(): void { launcher.toggle(); }

@@ -29,6 +29,8 @@ To use the captured prompt as your login shell, select Zsh with `chsh -s /usr/bi
 
 - `Super+Shift+E` opens the original KoolDots customization menu, including `Visual Search Settings`.
 - `Super+Shift+K` lists shortcuts from the Lua-generated binding cache.
+- The running cat opens the searchable shortcut card. The saved Waybar fallback has a cat button in its left panel.
+- `Super+V` opens Clipboard. `Super+Alt+E` opens Charms for emoji, kaomoji, and symbols.
 - `Super+Shift+X` launches **Visual Search** (`~/.local/bin/cerelac-circle-to-search`).
 
 ### Visual Search
@@ -44,7 +46,7 @@ The desktop and lock screen start with blank wallpaper backgrounds. Place images
 
 ```bash
 ./install.sh --fresh --wallpaper ~/Pictures/wallpapers/desktop.png --lock-wallpaper ~/Pictures/wallpapers/lock.png
-./install.sh --fresh --with blueman sddm
+./install.sh --fresh --with sddm
 ```
 
 See [dependency and hardware notes](docs/dependencies.md) for required Arch and AUR packages, optional components, and system services.

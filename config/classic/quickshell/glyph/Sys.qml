@@ -112,9 +112,14 @@ Singleton {
     // the second time — stop. Region — slurp; selection cancelled — gsr doesn't start, polling fixes rec.
     // area: 0 screen, 1 region, left out: the setting. Every record bind comes here, so the sound setting always applies
     function toggleRec(area) {
-        const w = (area ?? Theme.state.recArea) ? `-w region -region "$(slurp -f %wx%h+%x+%y)"` : `-w ${Hyprland.focusedMonitor?.name ?? "screen"}`;
-        sh(`pkill -INT -f '^gpu-screen-recorder' || exec gpu-screen-recorder ${w} ${recArgs()} -o "$(xdg-user-dir VIDEOS)/rec-$(date +%F_%H-%M-%S).mp4"`);
-        rec = !rec;
+        const capture = (area ?? Theme.state.recArea)
+            ? 'region=$(slurp -f %wx%h+%x+%y) && test -n "$region" || exit 0; '
+                + 'set -- -w region -region "$region"; '
+            : 'set -- -w "$1"; ';
+        const script = "pkill -INT -f '^gpu-screen-recorder' && exit 0; "
+            + "command -v gpu-screen-recorder >/dev/null || { notify-send 'Screen recording' 'Install gpu-screen-recorder to use Record.'; exit 1; }; "
+            + capture + 'exec gpu-screen-recorder "$@" ' + recArgs() + ' -o "$(xdg-user-dir VIDEOS)/rec-$(date +%F_%H-%M-%S).mp4"';
+        Quickshell.execDetached(["sh", "-c", script, "glyph-record", Hyprland.focusedMonitor?.name ?? "screen"]);
     }
     function toggleNight() { Rules.store.night = !night; Rules.night(); }
     function toggleAir() { Quickshell.execDetached(["rfkill", air ? "unblock" : "block", "all"]); air = !air; }
@@ -191,7 +196,8 @@ Singleton {
     readonly property bool vpn: vpnItems.some(l => vpnItem(l)?.checkState === Qt.Checked)
     property var queue: []
     function toggleVpn() {
-        if (!verge) return Quickshell.execDetached(["clash-verge"]); // asleep — wake it
+        if (!verge) return sh("command -v clash-verge >/dev/null && exec clash-verge; "
+                              + "notify-send 'VPN' 'Install and configure Clash Verge Rev to use this tile.'");
         queue = vpn ? vpnItems.filter(l => vpnItem(l)?.checkState === Qt.Checked) : vpnItems;
         presser.start();
     }

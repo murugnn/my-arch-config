@@ -154,11 +154,6 @@ else
   (swaync-client -R -rs --skip-wait >/dev/null 2>&1 &)
 fi
 
-# reload / restart nwg-dock-hyprland if running
-if pgrep -x "nwg-dock-hyprla" >/dev/null 2>&1 || pgrep -x "nwg-dock-hyprland" >/dev/null 2>&1 || pgrep -f "nwg-dock-hyprland" >/dev/null 2>&1; then
-  "${SCRIPTSDIR}/Dock.sh" --restart >/dev/null 2>&1 &
-fi
-
 # Re-apply the selected Rainbow Borders mode. The single implementation lives
 # in RainbowBordersStartup.sh so this script, RefreshNoWaybar.sh and the
 # wallpaper pass cannot drift apart.

@@ -98,7 +98,7 @@ Singleton {
             property bool roman: true
             // Notices. Quiet (the wards set it too): ordinary notifications aren't shown, critical ones — always
             property bool dnd: false
-            property int noteTime: 6      // s, if the app didn't set its own; 0 — they wait until swiped away
+            property int noteTime: 6      // Default banner duration in seconds. Zero waits for dismissal.
             property int noteDeck: 5      // how many are visible in the deck
         }
     }

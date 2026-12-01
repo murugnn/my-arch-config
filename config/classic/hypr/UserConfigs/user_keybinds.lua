@@ -186,6 +186,21 @@ bind(
   { description = "Visual Search" }
 )
 
+-- Glyph's Clipboard and Charms panels. Keep the workspace navigation keys.
+bind(
+  "SUPER",
+  "V",
+  exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh clip"),
+  { description = "Clipboard history" }
+)
+unbind("SUPER ALT", "E")
+bind(
+  "SUPER ALT",
+  "E",
+  exec_cmd("$HOME/.config/hypr/scripts/GlyphLauncher.sh charms"),
+  { description = "Charms: emoji, kaomoji and symbols" }
+)
+
 -- VirtualBox keyboard passthrough
 submap.man(
     "vm_passthrough",
