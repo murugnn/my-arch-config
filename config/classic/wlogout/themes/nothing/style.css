@@ -1,0 +1,100 @@
+/* ---- 💫 https://github.com/Nebelung-cloud/glyph-rice 💫 ---- */
+/* Nothing Glyph theme for wlogout power overlay */
+
+@define-color glyph-s0 #000000;
+@define-color glyph-s1 #0E0E0E;
+@define-color glyph-s2 #1A1A1A;
+@define-color glyph-s3 #2A2A2A;
+@define-color glyph-muted #4A4A4A;
+@define-color glyph-dim #8C8C8C;
+@define-color glyph-fg #F2F2F2;
+@define-color glyph-red #D71921;
+
+* {
+  font-family: "Doto", "Space Grotesk", "JetBrainsMono Nerd Font", monospace;
+  background-image: none;
+  box-shadow: none;
+}
+
+window {
+  background-color: rgba(0, 0, 0, 0.96);
+  background-image: none;
+}
+
+button {
+  font-family: "Doto", "Space Mono", monospace;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: @glyph-dim;
+  background-color: @glyph-s1;
+  border: 1px solid @glyph-s2;
+  border-radius: 28px;
+  background-repeat: no-repeat;
+  background-position: center 40%;
+  background-size: 52px 52px;
+  margin: 10px;
+  outline-style: none;
+  transition: all 0.18s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+button:focus,
+button:hover {
+  background-color: @glyph-s2;
+  border: 1px solid @glyph-red;
+  color: @glyph-fg;
+  background-size: 60px 60px;
+  outline-style: none;
+}
+
+button span {
+  font-size: 16px;
+}
+
+#lock {
+  background-image: image(url("./icons/lock.svg"));
+}
+#lock:hover,
+#lock:focus {
+  background-image: image(url("./icons/lock-hover.svg"));
+}
+
+#suspend {
+  background-image: image(url("./icons/suspend.svg"));
+}
+#suspend:hover,
+#suspend:focus {
+  background-image: image(url("./icons/suspend-hover.svg"));
+}
+
+#hibernate {
+  background-image: image(url("./icons/hibernate.svg"));
+}
+#hibernate:hover,
+#hibernate:focus {
+  background-image: image(url("./icons/hibernate-hover.svg"));
+}
+
+#shutdown {
+  background-image: image(url("./icons/shutdown.svg"));
+}
+#shutdown:hover,
+#shutdown:focus {
+  background-image: image(url("./icons/shutdown-hover.svg"));
+}
+
+#reboot {
+  background-image: image(url("./icons/reboot.svg"));
+}
+#reboot:hover,
+#reboot:focus {
+  background-image: image(url("./icons/reboot-hover.svg"));
+}
+
+#logout {
+  background-image: image(url("./icons/logout.svg"));
+}
+#logout:hover,
+#logout:focus {
+  background-image: image(url("./icons/logout-hover.svg"));
+}

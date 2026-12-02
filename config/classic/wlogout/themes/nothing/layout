@@ -1,0 +1,42 @@
+{
+    "label": "lock",
+    "action": "sleep 0.2; $HOME/.config/hypr/scripts/LockScreen.sh",
+    "text": "LOCK",
+    "keybind": "l",
+    "height": 0.84
+}
+{
+    "label": "suspend",
+    "action": "systemctl suspend",
+    "text": "SLEEP",
+    "keybind": "u",
+    "height": 0.84
+}
+{
+    "label": "hibernate",
+    "action": "systemctl hibernate",
+    "text": "HIBERNATE",
+    "keybind": "h",
+    "height": 0.84
+}
+{
+    "label": "shutdown",
+    "action": "systemctl poweroff",
+    "text": "SHUT DOWN",
+    "keybind": "s",
+    "height": 0.84
+}
+{
+    "label": "reboot",
+    "action": "systemctl reboot",
+    "text": "REBOOT",
+    "keybind": "r",
+    "height": 0.84
+}
+{
+    "label": "logout",
+    "action": "$HOME/.config/hypr/scripts/Logout.sh",
+    "text": "LOG OUT",
+    "keybind": "e",
+    "height": 0.84
+}
