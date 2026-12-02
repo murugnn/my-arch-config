@@ -133,7 +133,7 @@ def personal_path(path, config, same_rice):
             or rel.split("/")[0] in {"gtk-3.0", "gtk-4.0", "qt5ct", "qt6ct", "kitty", "ghostty", "Thunar",
                                       "mimeapps.list"}
         )
-        or path in {Path.home() / ".zshrc", Path.home() / ".zprofile"}
+        or path in {Path.home() / ".zshrc", Path.home() / ".zprofile", Path.home() / ".gtkrc-2.0"}
         or path.is_relative_to(xdg("XDG_STATE_HOME", ".local/state") / "rice")
     )
 
@@ -158,7 +158,7 @@ def files(env, args):
             add_tree(changes, source, xdg("XDG_STATE_HOME", ".local/state") / "rice")
         elif source.name == "systemd-user":
             add_tree(changes, source, cfg / "systemd/user")
-        elif source.name in ("zshrc", "zprofile"):
+        elif source.name in ("zshrc", "zprofile", "gtkrc-2.0"):
             changes[home / f".{source.name}"] = image(source.read_bytes(), 0o644)
         elif source.name == "mimeapps.list":
             data = source.read_bytes()
@@ -206,6 +206,7 @@ def files(env, args):
             text = re.sub(r'((?:output|monitor)\s*=\s*)"eDP-1"', lambda m: m[1] + hypr.lua_string(primary), text)
             changes[path] = image(text.encode(), changes[path]["mode"])
 
+    default_wallpaper = ROOT / "assets/wallpapers/9thcm3X1.png"
     if args.wallpaper:
         value = read_image(args.wallpaper)
         target = wallpaper_target(args.wallpaper)
@@ -213,8 +214,20 @@ def files(env, args):
         changes[cfg / "hypr/wallpaper_effects/.wallpaper_current"] = value
         state = xdg("XDG_STATE_HOME", ".local/state") / "rice/glyph.json"
         changes[state] = wallpaper_state(changes[state], target)
+    elif default_wallpaper.is_file():
+        target = home / "Pictures/wallpapers" / default_wallpaper.name
+        raw = default_wallpaper.read_bytes()
+        changes[target] = image(raw, 0o644)
+        changes[cfg / "hypr/wallpaper_effects/.wallpaper_current"] = image(raw, 0o600)
+        rofi_link = cfg / "hypr/rofi/.current_wallpaper"
+        changes[rofi_link] = link(os.path.relpath(target, rofi_link.parent))
+        state = xdg("XDG_STATE_HOME", ".local/state") / "rice/glyph.json"
+        changes[state] = wallpaper_state(changes[state], target)
     if args.lock_wallpaper:
         changes[cfg / "hypr/wallpaper_effects/.hyprlock_current"] = read_image(args.lock_wallpaper)
+    elif not args.wallpaper and default_wallpaper.is_file():
+        lock_link = cfg / "hypr/wallpaper_effects/.hyprlock_current"
+        changes[lock_link] = link(os.path.relpath(home / "Pictures/wallpapers" / default_wallpaper.name, lock_link.parent))
     return changes
 
 

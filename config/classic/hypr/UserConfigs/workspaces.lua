@@ -16,3 +16,4 @@
 --     layout = "scrolling",
 -- })
 hl.workspace_rule({ workspace = "2", monitor = "eDP-1", layout = "master" })
+hl.workspace_rule({ workspace = "3", monitor = "eDP-1", layout = "monocle" })

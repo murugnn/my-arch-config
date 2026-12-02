@@ -16,5 +16,4 @@ stegsolve
 telegram-desktop-bin
 visual-studio-code-bin
 wireshark-git
-yay-bin
 zsteg

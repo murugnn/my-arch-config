@@ -56,6 +56,9 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.hypr.exists())
         self.assertIn("hyprland", fresh["packages"]["missing"])
         self.assertIn("wallust", fresh["packages"]["aur"])
+        self.assertIn("yay-bin", fresh["packages"]["aur"])
+        self.assertIn("oh-my-zsh-git", fresh["packages"]["aur"])
+        self.assertIn("pokemon-colorscripts-git", fresh["packages"]["aur"])
         self.assertTrue(fresh["setupLogin"])
         self.assertTrue(fresh["reboot"])
         self.assertIn("sddm", fresh["packages"]["missing"])
@@ -66,7 +69,14 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.plan(self.args())["mode"], "update")
         monitor = self.hypr / "UserConfigs/monitors.lua"
         self.assertIn('"DP-2"', monitor.read_text())
-        self.assertFalse((self.hypr / "wallpaper_effects/.wallpaper_current").exists())
+        bundled_wall = payload.ROOT / "assets/wallpapers/9thcm3X1.png"
+        deployed_wall = self.home / "Pictures/wallpapers/9thcm3X1.png"
+        self.assertEqual(deployed_wall.read_bytes(), bundled_wall.read_bytes())
+        self.assertEqual((self.hypr / "wallpaper_effects/.wallpaper_current").read_bytes(), bundled_wall.read_bytes())
+        self.assertEqual((self.hypr / "wallpaper_effects/.hyprlock_current").resolve(), deployed_wall.resolve())
+        self.assertEqual((self.hypr / "rofi/.current_wallpaper").resolve(), deployed_wall.resolve())
+        self.assertEqual(read_json(self.home / ".local/state/rice/glyph.json")["wall"], str(deployed_wall))
+        self.assertIn('gtk-theme-name="Flat-Remix-GTK-Blue-Light"', (self.home / ".gtkrc-2.0").read_text())
         self.assertEqual(os.readlink(self.hypr / "waybar/config"), "configs/BOT-&-Left-SouthWest")
         self.assertEqual(snapshot(self.home / ".config/systemd/user/swaync.service")["link"], "/dev/null")
         launcher = self.home / ".local/bin/start-cerelac-hyprland"
@@ -290,6 +300,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn("blueman", plan["missing"])
         self.assertIn("base-devel", plan["missing"])
         self.assertIn("zen-browser-bin", plan["aur"])
+        self.assertIn("yay-bin", plan["aur"])
         with patch("installer.package_manager.run_process") as run, \
                 patch("installer.package_manager.os.geteuid", return_value=1000), \
                 patch("installer.package_manager.shutil.which", return_value="/usr/bin/yay"), \
@@ -299,6 +310,19 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(commands[0][:5], ["sudo", "pacman", "-Syu", "--needed", "--noconfirm"])
         self.assertEqual(commands[2], ["makepkg", "-si", "--noconfirm"])
         self.assertEqual(commands[3][:4], ["/usr/bin/yay", "-S", "--needed", "--noconfirm"])
+        self.assertNotIn("yay-bin", commands[3])
+
+    def test_existing_paru_still_installs_yay_bin(self):
+        flags = main.parser().parse_args(["--desktop-only"])
+        plan = package_manager.plan(flags, {"programs": {"yay": None, "paru": "/usr/bin/paru"}}, {"hyprland"})
+        self.assertIn("yay-bin", plan["aur"])
+        with patch("installer.package_manager.run_process") as run, \
+                patch("installer.package_manager.os.geteuid", return_value=1000), \
+                patch("installer.package_manager.inventory", return_value=[f"{name} 1" for name in plan["missing"] + plan["aur"]]):
+            package_manager.apply(plan, yes=True, emit=lambda _: None, log=None)
+        commands = [entry.args[0] for entry in run.call_args_list]
+        self.assertEqual(commands[-1][:4], ["/usr/bin/paru", "-S", "--needed", "--noconfirm"])
+        self.assertIn("yay-bin", commands[-1])
 
     def test_power_profile_services_can_be_enabled_without_reinstalling_packages(self):
         with patch("installer.package_manager.pending_services", return_value=["tlp-pd.service"]), \

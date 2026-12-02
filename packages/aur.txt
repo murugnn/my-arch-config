@@ -8,3 +8,4 @@ oh-my-zsh-git
 zen-browser-bin
 pokemon-colorscripts-git
 clash-verge-rev-bin
+yay-bin

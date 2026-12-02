@@ -9,7 +9,7 @@ from backend.common import ROOT, command
 from installer import user_packages
 
 
-POWER_SERVICES = ("tlp.service", "tlp-pd.service")
+POWER_SERVICES = ("tlp.service", "tlp-pd.service", "bluetooth.service")
 POWER_CONFLICTS = ("power-profiles-daemon", "tuned-ppd")
 
 
@@ -52,7 +52,8 @@ def plan(args, env, installed):
     if "sddm" in args.optional or env.get("setupLogin"):
         official += ["sddm", "qt6-virtualkeyboard"]
     helper = env["programs"]["yay"] or env["programs"]["paru"]
-    pending = [pkg for pkg in dict.fromkeys(aur) if pkg not in installed]
+    pending = [pkg for pkg in dict.fromkeys(aur)
+               if pkg not in installed and not (pkg == "yay-bin" and env["programs"].get("yay"))]
     if pending:
         official += names("build.txt")
     return {
@@ -124,6 +125,7 @@ def apply(plan, *, yes, askpass=None, emit, log):
     if missing or aur:
         emit("Synchronizing Arch and installing official packages…")
         run_process([*sudo, "pacman", "-Syu", "--needed", *options, *missing], env=env, log=log)
+    bootstrapped_yay = False
     if aur and not helper:
         emit("Building the yay-bin helper as the installing user…")
         with tempfile.TemporaryDirectory(prefix="cerelac-aur-") as tmp:
@@ -133,10 +135,12 @@ def apply(plan, *, yes, askpass=None, emit, log):
         helper = shutil.which("yay") or shutil.which("paru")
         if not helper:
             raise RuntimeError("The AUR bootstrap finished without providing yay or paru.")
-    if aur:
+        bootstrapped_yay = Path(helper).name == "yay"
+    aur_to_install = [pkg for pkg in aur if not (bootstrapped_yay and pkg == "yay-bin")]
+    if aur_to_install:
         emit("Installing the selected AUR packages…")
         auth = ["--sudoflags=-A"] if askpass else []
-        run_process([helper, "-S", "--needed", *auth, *options, *aur], env=env, log=log)
+        run_process([helper, "-S", "--needed", *auth, *options, *aur_to_install], env=env, log=log)
     if missing or aur:
         have = {line.split()[0] for line in inventory()}
         if absent := set(missing + aur) - have:

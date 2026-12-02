@@ -2,7 +2,8 @@
     "blur": true,
     "border": 3,
     "brightness": 62,
-    "disp": {},
+    "disp": {
+    },
     "dnd": false,
     "dpmsAfter": 5,
     "flat": false,
@@ -39,7 +40,8 @@
     "repeatRate": 35,
     "roman": true,
     "rounding": 0,
-    "screens": {},
+    "screens": {
+    },
     "scroll": 30,
     "sens": 0,
     "shadow": true,

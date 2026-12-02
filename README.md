@@ -44,7 +44,7 @@ Press `Super+Shift+X`, drag a rectangle in Glyph's screenshot selector, then pre
 - If the upload form cannot open, Visual Search copies the crop and opens Google Images for manual upload. Google can change its Lens upload endpoint or challenge a browser session.
 - Open **Visual Search Settings** in `Super+Shift+E` to configure the toolbar, providers, OCR and translation languages, save directory, browser behavior, and retention. Install the matching `tesseract-data-<lang>` Arch package for additional OCR languages. If you preserve your own keybindings on migration, the launcher is available at `~/.local/bin/cerelac-circle-to-search`.
 
-The desktop and lock screen start with blank wallpaper backgrounds. Place images in the `wallpapers` directory under your XDG Pictures directory, or import your own images during installation.
+The captured active desktop and lock wallpaper (`9thcm3X1.png`) is bundled and applied automatically on fresh installs, alongside the live Glyph, GTK2/GTK3/GTK4/Qt, and Oh My Zsh (`fino` theme + `pokemon-colorscripts` + `yay`) setup. Place additional images in `~/Pictures/wallpapers`, or import custom images during installation.
 
 ```bash
 ./install.sh --fresh --wallpaper ~/Pictures/wallpapers/desktop.png --lock-wallpaper ~/Pictures/wallpapers/lock.png

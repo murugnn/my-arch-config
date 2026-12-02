@@ -151,7 +151,7 @@ def permitted(paths, manifest=None):
     roots = [config_home(), data_home(), xdg("XDG_STATE_HOME", ".local/state"),
              home / ".themes", home / ".icons", home / ".local/bin", home / "Pictures/wallpapers"]
     roots = [Path(os.path.abspath(root)) for root in roots]
-    home_files = {home / ".zshrc", home / ".zprofile"}
+    home_files = {home / ".zshrc", home / ".zprofile", home / ".gtkrc-2.0"}
     for path in paths:
         if not path.is_absolute() or ".." in path.parts:
             raise RuntimeError(f"Invalid managed path: {path}")

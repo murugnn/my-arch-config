@@ -356,7 +356,8 @@ def run_installer(args, env, manifest, journal):
             log_buffer.insert(log_buffer.get_end_iter(), line + "\n")
             log_view.scroll_mark_onscreen(log_end)
             if line.startswith(("Backup saved", "Synchronizing", "Building", "Installing", "Validating",
-                                "Deploying", "Deployed", "Required packages")):
+                                "Deploying", "Deployed", "Enabling", "Setting up", "Rebooting",
+                                "Required packages")):
                 stage.set_text(line)
 
         def finished(plan, error):
