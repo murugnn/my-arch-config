@@ -14,6 +14,7 @@ Singleton {
 
     readonly property string dir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/rice"
     readonly property alias store: adapter
+    readonly property bool virtualBox: Quickshell.env("CERELAC_VIRTUALBOX") === "1"
 
     // eight colors in Theme's order: void crypt wine plum rose crimson ash bone
     readonly property var palettes: [
@@ -133,10 +134,12 @@ Singleton {
                 try { all = JSON.parse(text); } catch (_) { return; }
                 const m = all.find(x => x.name.startsWith("eDP")) ?? all[0];
                 if (!m) return;
-                // a screen's native mode: its largest, and that one's rates
+                // VirtualBox can advertise modes too large for software rendering.
                 const native = x => {
-                    const modes = x.availableModes.map(s => /(\d+)x(\d+)@([\d.]+)/.exec(s)).filter(Boolean).map(r => [+r[1], +r[2], Math.round(+r[3])]);
-                    const [w, h] = modes.reduce((a, b) => b[0] * b[1] > a[0] * a[1] ? b : a, [x.width, x.height]);
+                    const advertised = x.availableModes.map(s => /(\d+)x(\d+)@([\d.]+)/.exec(s)).filter(Boolean).map(r => [+r[1], +r[2], Math.round(+r[3])]);
+                    const modes = root.virtualBox ? advertised.filter(r => r[0] <= 1600 && r[1] <= 900 && r[2] <= 60) : advertised;
+                    const start = root.virtualBox && modes.length ? modes[0] : [x.width, x.height];
+                    const [w, h] = modes.reduce((a, b) => b[0] * b[1] > a[0] * a[1] ? b : a, start);
                     const rates = [...new Set(modes.filter(r => r[0] === w && r[1] === h).map(r => r[2]))].sort((a, b) => a - b);
                     return { w, h, rates: rates.length ? rates : [Math.round(x.refreshRate)] };
                 };
@@ -164,7 +167,8 @@ Singleton {
         // its own Display settings, saved with its size so they hold when it's plugged in again
         const fit = o => {
             const d = o ? (store.disp ?? {})[o] ?? {} : {};
-            return `mode = "${d.refresh && d.w ? `${d.w}x${d.h}@${d.refresh}` : "highres"}", scale = ${d.res || d.scale || '"auto"'}`;
+            const fallback = root.virtualBox ? "1600x900@60" : "highres";
+            return `mode = "${d.refresh && d.w ? `${d.w}x${d.h}@${d.refresh}` : fallback}", scale = ${d.res || d.scale || (root.virtualBox ? 1 : '"auto"')}`;
         };
         const side = x => ["left", "right", "up", "down"].includes(x) ? x : "right";
         const rule = (o, x) => x === "off" ? `hl.monitor({ output = "${o}", disabled = true })`

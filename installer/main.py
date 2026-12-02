@@ -272,7 +272,7 @@ def build_plan(args, env, installed):
     if package_changes and (env["packageLock"] or not env["programs"]["sudo"]):
         blockers.append("Package installation needs sudo and an unlocked pacman database.")
     if packages.get("enableServices") and not env["programs"]["sudo"]:
-        blockers.append("Enabling TLP power profiles needs sudo.")
+        blockers.append("Enabling system services needs sudo.")
     if (boot["setupLogin"] or boot["reboot"]) and not env["programs"]["sudo"]:
         blockers.append("Setting up the login session and rebooting needs sudo.")
     service_paths = [r["path"] for r in records if "/systemd/user/" in r["path"] and r["before"] != r["after"]]
@@ -367,10 +367,15 @@ def describe(plan, manifest, journal):
         "Official packages to install: " + (", ".join(package.get("missing", [])) or "none"),
         "Selected packages already installed: " + (", ".join(package.get("already", [])) or "none"),
         "AUR packages to install: " + (", ".join(package.get("aur", [])) or "none"),
-        "TLP services to enable and start: " + (", ".join(package.get("enableServices", [])) or "none"),
+        "System services to enable and start: " + (", ".join(package.get("enableServices", [])) or "none"),
     ]
     if package.get("removePowerConflicts"):
         lines.append("Power-profile packages to replace with TLP: " + ", ".join(package["removePowerConflicts"]))
+    user_tools = package.get("userTools", {})
+    if user_tools.get("npm"):
+        lines.append("Per-user npm tools to restore: " + ", ".join(user_tools["npm"]))
+    if user_tools.get("python"):
+        lines.append(f"Python packages to restore in an isolated environment: {len(user_tools['python'])}")
     if package.get("aur") and not package.get("helper"):
         lines.append("AUR helper bootstrap: yay-bin")
     if package.get("enableMultilib"):

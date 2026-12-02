@@ -199,7 +199,7 @@ def files(env, args):
     if outputs and "eDP-1" not in outputs:
         primary = next((name for name in outputs if name.startswith(("eDP-", "LVDS-"))), outputs[0])
         for name in ("monitors.lua", "workspaces.lua"):
-            if primary == "Virtual-1" and name == "monitors.lua":
+            if name == "monitors.lua" and (primary == "Virtual-1" or env.get("virt") == "oracle"):
                 continue
             path = cfg / "hypr/UserConfigs" / name
             text = base64.b64decode(changes[path]["data"]).decode()

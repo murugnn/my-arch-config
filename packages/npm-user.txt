@@ -1,0 +1,2 @@
+@anthropic-ai/claude-code@2.1.119
+uipro-cli@2.2.3

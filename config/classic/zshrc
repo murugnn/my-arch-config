@@ -61,3 +61,6 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"
 [ -s "$NVM_DIR/bash_completion" ] && source "$NVM_DIR/bash_completion"
 export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"
+if [ -d "${XDG_DATA_HOME:-$HOME/.local/share}/cerelac-rice-tools/python/bin" ]; then
+    export PATH="$PATH:${XDG_DATA_HOME:-$HOME/.local/share}/cerelac-rice-tools/python/bin"
+fi

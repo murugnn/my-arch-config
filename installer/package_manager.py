@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from backend.common import ROOT, command
+from installer import user_packages
 
 
 POWER_SERVICES = ("tlp.service", "tlp-pd.service")
@@ -20,11 +21,11 @@ def inventory():
     return command("pacman", "-Q", timeout=20).stdout.splitlines()
 
 
-def pending_power_services():
+def pending_services(units):
     if not Path("/run/systemd/system").is_dir() or not shutil.which("systemctl"):
         return []
     return [
-        unit for unit in POWER_SERVICES
+        unit for unit in units
         if command("systemctl", "is-enabled", "--quiet", unit, check=False).returncode
         or command("systemctl", "is-active", "--quiet", unit, check=False).returncode
     ]
@@ -32,6 +33,10 @@ def pending_power_services():
 
 def plan(args, env, installed):
     official = names("required.txt") + names("desktop.txt")
+    services = POWER_SERVICES
+    if env.get("virt") == "oracle":
+        official += names("workstation-virtualbox.txt")
+        services += ("vboxservice.service",)
     required_aur = names("aur.txt")
     workstation_aur = names("workstation-aur.txt")
     if not getattr(args, "desktop_only", False):
@@ -54,7 +59,8 @@ def plan(args, env, installed):
         "missing": [p for p in dict.fromkeys(official) if p not in installed],
         "already": [p for p in dict.fromkeys(official + aur) if p in installed],
         "aur": pending, "helper": helper,
-        "enableServices": pending_power_services(),
+        "enableServices": pending_services(services),
+        "userTools": {} if getattr(args, "desktop_only", False) else user_packages.plan(),
         "removePowerConflicts": [p for p in POWER_CONFLICTS if p in installed and "tlp-pd" in official],
         "enableMultilib": bool(pending or set(official) - installed)
         and any(p.startswith("lib32-") for p in official)
@@ -96,6 +102,7 @@ def apply(plan, *, yes, askpass=None, emit, log):
     conflicts = plan.get("removePowerConflicts", [])
     if not (missing or aur or services or conflicts):
         emit("Required packages are already installed.")
+        user_packages.apply(plan.get("userTools", {}), run_process=run_process, emit=emit, log=log)
         return
     if os.geteuid() == 0:
         raise RuntimeError("Package installation must be started by a regular user.")
@@ -135,5 +142,6 @@ def apply(plan, *, yes, askpass=None, emit, log):
         if absent := set(missing + aur) - have:
             raise RuntimeError("Required packages missing after installation: " + ", ".join(sorted(absent)))
     if services:
-        emit("Enabling the TLP power profile services…")
+        emit("Enabling the required system services…")
         run_process([*sudo, "systemctl", "enable", "--now", *services], env=env, log=log)
+    user_packages.apply(plan.get("userTools", {}), run_process=run_process, emit=emit, log=log)

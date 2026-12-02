@@ -15,8 +15,11 @@ local product = io.open("/sys/class/dmi/id/product_name", "r")
 if product then
   local model = product:read("*l")
   product:close()
-  if model == "VirtualBox" and os.getenv("LIBGL_ALWAYS_SOFTWARE") == nil then
-    hl.env("LIBGL_ALWAYS_SOFTWARE", "1")
+  if model == "VirtualBox" then
+    hl.env("CERELAC_VIRTUALBOX", "1")
+    if os.getenv("LIBGL_ALWAYS_SOFTWARE") == nil then
+      hl.env("LIBGL_ALWAYS_SOFTWARE", "1")
+    end
   end
 end
 

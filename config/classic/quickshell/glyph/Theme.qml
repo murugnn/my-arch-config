@@ -155,6 +155,11 @@ Singleton {
     readonly property bool barRight: st.barAt === "right"
     // like in Rules: apply() at startup has to see glyph.json, not the defaults. Then settings from before the Style page move over, once
     function migrate() {
+        if (!st.liteSet && Quickshell.env("CERELAC_VIRTUALBOX") === "1"
+                && Quickshell.env("LIBGL_ALWAYS_SOFTWARE") === "1") {
+            st.lite = true;
+            st.liteSet = true;
+        }
         if (st.match) {
             st.paint = "wall";
             st.variant = ["neutral", "tonalspot", "vibrant", "rainbow", "expressive"][st.matchStyle] ?? "tonalspot";

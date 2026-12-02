@@ -12,9 +12,11 @@
 -- "highres" after it: the last matching rule wins, so a chain ending in
 -- "highres" asks every output for the largest mode it advertises, which is how
 -- a VM's virtual output ends up at 5120x2440@50 instead of a usable mode.
+local virtualbox = os.getenv("CERELAC_VIRTUALBOX") == "1"
+local virtualbox_mode = "1600x900@60"
 hl.monitor({
     output = "",
-    mode = "preferred",
+    mode = virtualbox and virtualbox_mode or "preferred",
     position = "auto",
     scale = "1",
 })
@@ -22,7 +24,7 @@ hl.monitor({
 -- Explicit per-output rules override the wildcard above.
 hl.monitor({
     output = "Virtual-1",
-    mode = "1920x1080@60",
+    mode = virtualbox and virtualbox_mode or "1920x1080@60",
     position = "auto",
     scale = "1",
 })

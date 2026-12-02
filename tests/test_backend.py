@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from backend.common import read_json, state_home, write_json
 from backend.transaction import entries, image, snapshot, transact
-from installer import gui, login, main, package_manager, payload, recovery, system_setup, ui
+from installer import gui, login, main, package_manager, payload, recovery, system_setup, ui, user_packages
 
 
 class InstallerTests(unittest.TestCase):
@@ -284,7 +284,7 @@ class LoginTests(unittest.TestCase):
 
 class PackageTests(unittest.TestCase):
     def test_reviewed_packages_and_bootstrap(self):
-        flags = main.parser().parse_args(["--with", "zen-browser-bin"])
+        flags = main.parser().parse_args(["--desktop-only", "--with", "zen-browser-bin"])
         plan = package_manager.plan(flags, {"programs": {"yay": None, "paru": None}}, {"hyprland"})
         self.assertIn("hyprland", plan["already"])
         self.assertIn("blueman", plan["missing"])
@@ -301,7 +301,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(commands[3][:4], ["/usr/bin/yay", "-S", "--needed", "--noconfirm"])
 
     def test_power_profile_services_can_be_enabled_without_reinstalling_packages(self):
-        with patch("installer.package_manager.pending_power_services", return_value=["tlp-pd.service"]), \
+        with patch("installer.package_manager.pending_services", return_value=["tlp-pd.service"]), \
                 patch("installer.package_manager.run_process") as run, \
                 patch("installer.package_manager.os.geteuid", return_value=1000):
             flags = main.parser().parse_args(["--skip-aur", "--desktop-only"])
@@ -335,9 +335,32 @@ class PackageTests(unittest.TestCase):
         self.assertIn("visual-studio-code-bin", plan["aur"])
         self.assertTrue(plan["enableMultilib"])
         self.assertNotIn("ayugram-desktop-bin", plan["aur"])
+        self.assertNotIn("virtualbox-guest-utils", plan["missing"])
         minimal = package_manager.plan(main.parser().parse_args(["--desktop-only", "--skip-aur"]), env, set())
         self.assertNotIn("godot", minimal["missing"])
         self.assertFalse(minimal["enableMultilib"])
+        self.assertFalse(minimal["userTools"])
+        vm = package_manager.plan(main.parser().parse_args(["--desktop-only", "--skip-aur"]),
+                                  {**env, "virt": "oracle"}, set())
+        self.assertIn("virtualbox-guest-utils", vm["missing"])
+
+    def test_user_tools_use_the_regular_account_and_an_isolated_python(self):
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.dict(os.environ, {"HOME": temp, "XDG_DATA_HOME": ""}), \
+                patch("installer.user_packages.os.geteuid", return_value=1000), \
+                patch("installer.user_packages.subprocess.check_output", return_value="3.14\n"), \
+                patch("installer.package_manager.run_process") as run:
+            pending = user_packages.plan()
+            self.assertIn("uipro-cli@2.2.3", pending["npm"])
+            self.assertIn("oletools==0.60.2", pending["python"])
+            package_manager.apply({"missing": [], "aur": [], "helper": None, "userTools": pending},
+                                  yes=True, emit=lambda _: None, log=None)
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(commands[0][:4], ["npm", "install", "--global", "--prefix"])
+            self.assertEqual(commands[1][:3], ["python", "-m", "venv"])
+            venv = Path(temp) / ".local/share/cerelac-rice-tools/python"
+            self.assertEqual(commands[2][0], str(venv / "bin/python"))
+            self.assertEqual(read_json(venv / ".cerelac.json"), user_packages.python_receipt(pending["python"], "3.14"))
 
     def test_review_identifies_only_conflicting_power_profile_packages(self):
         env = {"programs": {"yay": None, "paru": None}}

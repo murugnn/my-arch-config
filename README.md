@@ -19,6 +19,8 @@ The GTK4 checklist uses the same package plan, configuration validation, backups
 
 Fresh installs and migrations include the workstation apps and set up the Nothing SDDM login with Hyprland selected and Zsh as the login shell. After the reviewed installation succeeds, the system reboots to the login screen. Sign in with your existing Arch user.
 
+The full install restores the captured Arch, AUR, npm, and Python package sets. The [source package inventory](packages/source-inventory.tsv) records the laptop’s dependencies and installed versions. The target keeps its own boot and graphics setup.
+
 Use `--desktop-only` to skip the additional workstation packages, `--no-reboot` to finish without rebooting, or `--no-login` to keep the target machine’s existing login setup. The TTY launcher is also available.
 
 ```bash
