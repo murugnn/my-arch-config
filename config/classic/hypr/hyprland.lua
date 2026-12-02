@@ -10,6 +10,16 @@
 local configHome = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 local hyprDir = configHome .. "/hypr"
 
+-- VirtualBox's VMSVGA driver can reject buffers from GPU-rendered Wayland clients.
+local product = io.open("/sys/class/dmi/id/product_name", "r")
+if product then
+  local model = product:read("*l")
+  product:close()
+  if model == "VirtualBox" and os.getenv("LIBGL_ALWAYS_SOFTWARE") == nil then
+    hl.env("LIBGL_ALWAYS_SOFTWARE", "1")
+  end
+end
+
 local function load_module(name)
   dofile(hyprDir .. "/lua/" .. name .. ".lua")
 end

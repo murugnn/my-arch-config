@@ -28,4 +28,4 @@ TLP replaces `power-profiles-daemon` or `tuned-ppd` when a target has one of tho
 
 The `waybar-weather` AUR package sets the `CAP_NET_ADMIN` file capability through its install hook. The installer lists this when reviewing a pending installation of that package.
 
-Use the graphics stack appropriate for the machine. Arch's Mesa stack covers common Intel and AMD systems and guest adapters with suitable drivers. NVIDIA users should keep the driver that matches their hardware and kernel. No virtualization-specific environment variables or driver changes are applied by installer.
+Use the graphics stack appropriate for the machine. Arch's Mesa stack covers common Intel and AMD systems and guest adapters with suitable drivers. NVIDIA users should keep the driver that matches their hardware and kernel. On VirtualBox guests, the Hyprland configuration enables Mesa software rendering to work around VMSVGA buffer errors.

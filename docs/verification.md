@@ -11,7 +11,7 @@ The source is the maintainer’s running Arch workstation. Git tag `checkpoint-b
 | Waybar fallback | The saved `BOT-&-Left-SouthWest` layout and its shortcut-card button, `Nothing.css`, shared module files, Wallust palette and the original Glyph/Waybar switcher |
 | Appearance | The active Hyprland and global Rofi menus, the Nothing SwayNC and Wlogout profiles, Kitty’s Monokai Classic and Wallust paths, and both active Flat Remix GTK variants |
 | Ghostty and Kvantum | Ghostty uses Nothing. Kvantum uses Catppuccin Mocha Blue. |
-| Login and shell | The workstation’s Nothing SDDM source and on-screen keyboard in the opt-in login helper, licensed fonts, the Oh My Zsh setup, and its Pokémon terminal greeting |
+| Login and shell | The workstation’s Nothing SDDM theme and on-screen keyboard, Hyprland selected at the login screen, licensed fonts, and the Oh My Zsh setup |
 | Services and dependencies | Audio and Bluetooth integration, network tray, wallpaper and palette generation, local wallpaper selection, TLP profiles, drive automount, recording, external brightness and the Clash Verge Rev client |
 
 ## Approved differences
@@ -56,5 +56,6 @@ Relative to the original checkpoint, 808 entries were removed. Of those, 204 cou
 - Tests cover review and cancellation, fresh deployment, migration, preserved local theme selections, repeat update, repair, backup, restore, uninstall and interruption recovery. GTK4 planning and apply callbacks use the same tested backend. The optional SDDM payload was tested for keyboard and font deployment and restoration.
 - A previous serial-only QEMU run passed fresh install, migration, recovery, and uninstall using `--skip-aur`. The restored [JaKooLit fixture](https://github.com/JaKooLit/Hyprland-Dots/tree/c093e836764d62346390ba307c9163ca11d0229b/config/hypr) matched its original entry point byte for byte.
 - For the latest sync, all 109 official package names resolved in the local Arch package databases. The AUR API resolved all ten required AUR names. The fresh payload smoke test opened Clipboard, Charms, and the shortcut card from the installed Waybar fallback entry.
+- A VirtualBox migration using the desktop package subset completed and rebooted to the Nothing login screen. The guest TTY reported `config ok` for the deployed Hyprland Lua entry point with the VirtualBox Mesa setting. The post-login desktop is outside the terminal test.
 
 Run `python3 -m backend.parity` on the source workstation to compare file contents, modes and selectors. Keep the raw report private when it contains workstation paths. See the [installation and recovery commands](../README.md).
