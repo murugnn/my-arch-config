@@ -1,0 +1,8 @@
+wallust
+wlogout
+waybar-weather
+ttf-victor-mono
+bibata-cursor-theme-bin
+flat-remix
+oh-my-zsh-git
+zen-browser-bin
