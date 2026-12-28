@@ -1,0 +1,13 @@
+python
+lua
+hyprland
+quickshell
+qt6-declarative
+qt6-5compat
+qt6-svg
+qt6-wayland
+qt5-wayland
+hyprland-qt-support
+xorg-xwayland
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
