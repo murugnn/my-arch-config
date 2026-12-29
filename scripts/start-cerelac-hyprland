@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+set -eu
+if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then
+    printf '%s\n' 'Start Hyprland from a local console.' >&2
+    exit 1
+fi
+if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ ! -t 0 ] || [ "${XDG_SESSION_TYPE:-tty}" != tty ]; then
+    printf '%s\n' 'Start Hyprland from a local TTY after leaving the current graphical session.' >&2
+    exit 1
+fi
+exec start-hyprland "$@"
